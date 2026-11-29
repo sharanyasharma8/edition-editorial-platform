@@ -189,5 +189,6 @@ Documentation
 - [Security notes](./docs/SECURITY.md)
 - [Performance notes](./docs/PERFORMANCE.md)
 - [Content rights](./docs/CONTENT_RIGHTS.md)
+- [AI governance case study](./docs/AI_GOVERNANCE_CASE_STUDY.md)
 - [AI service documentation](./services/ai/README.md)
 - [AI evaluation protocol](./services/ai/EVALUATION_PROTOCOL.md)
