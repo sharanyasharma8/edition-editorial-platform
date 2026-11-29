@@ -30,7 +30,7 @@ jobs:
         with:
           node-version: 22
       - name: Install Node dependencies
-        run: npm install --no-audit --no-fund
+        run: npm install --include=dev --no-audit --no-fund
       - name: Generate Prisma client
         run: npx prisma generate
       - name: Validate Prisma schema
@@ -118,7 +118,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm install --include=dev --no-audit --no-fund
       - run: npx prisma generate
       - run: npx prisma validate
       - run: npx prisma migrate deploy
@@ -191,7 +191,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm install --include=dev --no-audit --no-fund
       - run: npm run build-storybook
 
   lighthouse:
@@ -210,7 +210,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm install --include=dev --no-audit --no-fund
       - run: npx prisma generate
       - run: npm run build
       - name: Run repeatable Lighthouse lab audits
