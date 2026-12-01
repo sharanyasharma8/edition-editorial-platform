@@ -90,7 +90,7 @@ test("public GraphQL returns only published stories", async ({ request }) => {
 test("editors can preview an unpublished story without publishing it", async ({ page }) => {
   await page.goto("/studio");
   await page.getByLabel(/EMAIL ADDRESS/i).fill("editor@edition.studio");
-  await page.getByLabel(/PASSWORD/i).fill("edition-demo-pass");
+  await page.getByLabel(/PASSWORD/i).fill(editorPassword);
   await page.getByRole("button", { name: /ENTER THE STUDIO/ }).click();
   await expect(page.getByText("All stories", { exact: false })).toBeVisible();
 
@@ -127,7 +127,7 @@ test("editors can preview an unpublished story without publishing it", async ({ 
 test("editors can maintain contributor profiles and shared taxonomy", async ({ page }) => {
   await page.goto("/studio");
   await page.getByLabel(/EMAIL ADDRESS/i).fill("editor@edition.studio");
-  await page.getByLabel(/PASSWORD/i).fill("edition-demo-pass");
+  await page.getByLabel(/PASSWORD/i).fill(editorPassword);
   await page.getByRole("button", { name: /ENTER THE STUDIO/ }).click();
   await expect(page.getByText("All stories", { exact: false })).toBeVisible();
 
@@ -160,7 +160,7 @@ test("editors can maintain contributor profiles and shared taxonomy", async ({ p
 test("media-library uploads retain filename, format, size, uploader and credit", async ({ page }) => {
   await page.goto("/studio");
   await page.getByLabel(/EMAIL ADDRESS/i).fill("editor@edition.studio");
-  await page.getByLabel(/PASSWORD/i).fill("edition-demo-pass");
+  await page.getByLabel(/PASSWORD/i).fill(editorPassword);
   await page.getByRole("button", { name: /ENTER THE STUDIO/ }).click();
   await expect(page.getByText("All stories", { exact: false })).toBeVisible();
 
@@ -199,7 +199,7 @@ test("media-library uploads retain filename, format, size, uploader and credit",
 test("scheduled stories can be returned to draft and published by the protected scheduler", async ({ page }) => {
   await page.goto("/studio");
   await page.getByLabel(/EMAIL ADDRESS/i).fill("editor@edition.studio");
-  await page.getByLabel(/PASSWORD/i).fill("edition-demo-pass");
+  await page.getByLabel(/PASSWORD/i).fill(editorPassword);
   await page.getByRole("button", { name: /ENTER THE STUDIO/ }).click();
   await expect(page.getByText("All stories", { exact: false })).toBeVisible();
 
