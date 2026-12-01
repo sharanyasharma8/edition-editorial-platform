@@ -284,7 +284,7 @@ resource "aws_db_instance" "postgres" {
   backup_retention_period      = var.backup_retention_days
   deletion_protection          = var.environment == "production"
   skip_final_snapshot          = false
-  final_snapshot_identifier   = "${local.prefix}-final-${random_id.snapshot.hex}"
+  final_snapshot_identifier    = "${local.prefix}-final-${random_id.snapshot.hex}"
   copy_tags_to_snapshot        = true
   auto_minor_version_upgrade   = true
   performance_insights_enabled = true
@@ -351,7 +351,7 @@ resource "aws_ecr_lifecycle_policy" "web" {
         tagStatus      = "tagged"
         tagPatternList = ["*"]
         countType      = "imageCountMoreThan"
-        countNumber = 20
+        countNumber    = 20
       }
       action = { type = "expire" }
     }]
@@ -365,10 +365,10 @@ resource "aws_ecr_lifecycle_policy" "ai" {
       rulePriority = 1
       description  = "Retain the 20 most recent immutable release images."
       selection = {
-        tagStatus   = "tagged"
+        tagStatus      = "tagged"
         tagPatternList = ["*"]
-        countType   = "imageCountMoreThan"
-        countNumber = 20
+        countType      = "imageCountMoreThan"
+        countNumber    = 20
       }
       action = { type = "expire" }
     }]
@@ -510,9 +510,9 @@ resource "aws_iam_role" "execution" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
+      Effect    = "Allow"
       Principal = { Service = "ecs-tasks.amazonaws.com" }
-      Action = "sts:AssumeRole"
+      Action    = "sts:AssumeRole"
     }]
   })
 }
@@ -548,9 +548,9 @@ resource "aws_iam_role" "task" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
+      Effect    = "Allow"
       Principal = { Service = "ecs-tasks.amazonaws.com" }
-      Action = "sts:AssumeRole"
+      Action    = "sts:AssumeRole"
     }]
   })
 }
@@ -851,12 +851,12 @@ resource "aws_ecs_task_definition" "release" {
   task_role_arn            = aws_iam_role.task.arn
 
   container_definitions = jsonencode([{
-    name      = "web"
-    image     = "${aws_ecr_repository.web.repository_url}:${var.web_image_tag}"
-    essential = true
-    cpu       = 1024
-    memory    = 2048
-    command   = ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && ./node_modules/.bin/tsx prisma/seed.ts"]
+    name        = "web"
+    image       = "${aws_ecr_repository.web.repository_url}:${var.web_image_tag}"
+    essential   = true
+    cpu         = 1024
+    memory      = 2048
+    command     = ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && ./node_modules/.bin/tsx prisma/seed.ts"]
     environment = local.release_environment
     secrets     = local.release_secrets
     logConfiguration = {
@@ -984,9 +984,9 @@ resource "aws_iam_role" "eventbridge_ecs" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
+      Effect    = "Allow"
       Principal = { Service = "events.amazonaws.com" }
-      Action = "sts:AssumeRole"
+      Action    = "sts:AssumeRole"
     }]
   })
 }
@@ -998,136 +998,3 @@ resource "aws_iam_role_policy" "eventbridge_ecs" {
     Version = "2012-10-17"
     Statement = [
       {
-        Effect   = "Allow"
-        Action   = ["ecs:RunTask"]
-        Resource = aws_ecs_task_definition.scheduler.arn
-        Condition = {
-          ArnEquals = { "ecs:cluster" = aws_ecs_cluster.this.arn }
-        }
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["iam:PassRole"]
-        Resource = [aws_iam_role.execution.arn, aws_iam_role.task.arn]
-        Condition = {
-          StringLike = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" }
-        }
-      }
-    ]
-  })
-}
-
-resource "aws_cloudwatch_event_target" "scheduled_publishing" {
-  count = var.enable_scheduler ? 1 : 0
-
-  rule      = aws_cloudwatch_event_rule.scheduled_publishing.name
-  target_id = "edition-scheduled-publisher"
-  arn       = aws_ecs_cluster.this.arn
-  role_arn = aws_iam_role.eventbridge_ecs.arn
-
-  ecs_target {
-    task_count          = 1
-    launch_type         = "FARGATE"
-    platform_version    = "LATEST"
-    task_definition_arn = aws_ecs_task_definition.scheduler.arn
-
-    network_configuration {
-      subnets          = var.private_subnet_ids
-      security_groups  = [aws_security_group.application.id]
-      assign_public_ip = false
-    }
-  }
-
-  input = jsonencode({
-    containerOverrides = [{
-      name = "web"
-      command = [
-        "node", "-e",
-        "fetch(process.env.NEXT_PUBLIC_SITE_URL + '/api/internal/publish-scheduled', {method:'POST',headers:{authorization:'Bearer '+process.env.CRON_SECRET}}).then(async r=>{const body=await r.text();console.log(body);if(!r.ok)process.exit(1)}).catch(e=>{console.error(e);process.exit(1)})"
-      ]
-    }]
-  })
-
-  depends_on = [
-    aws_iam_role_policy.eventbridge_ecs,
-    aws_ecs_service.web,
-    aws_secretsmanager_secret_version.cron_secret
-  ]
-}
-
-resource "aws_cloudwatch_metric_alarm" "alb_5xx" {
-  alarm_name          = "${local.prefix}-alb-5xx"
-  alarm_description   = "ALB is returning repeated 5xx responses."
-  namespace           = "AWS/ApplicationELB"
-  metric_name         = "HTTPCode_ELB_5XX_Count"
-  statistic           = "Sum"
-  period              = 300
-  evaluation_periods  = 2
-  threshold           = 5
-  comparison_operator = "GreaterThanOrEqualToThreshold"
-  dimensions = {
-    LoadBalancer = aws_lb.app.arn_suffix
-  }
-  alarm_actions = var.alarm_email == null ? [] : [aws_sns_topic.alerts[0].arn]
-  tags          = local.tags
-}
-
-resource "aws_cloudwatch_metric_alarm" "rds_cpu" {
-  alarm_name          = "${local.prefix}-rds-cpu"
-  alarm_description   = "RDS CPU utilisation is above 80 percent."
-  namespace           = "AWS/RDS"
-  metric_name         = "CPUUtilization"
-  statistic           = "Average"
-  period              = 300
-  evaluation_periods  = 2
-  threshold           = 80
-  comparison_operator = "GreaterThanThreshold"
-  dimensions = {
-    DBInstanceIdentifier = aws_db_instance.postgres.identifier
-  }
-  alarm_actions = var.alarm_email == null ? [] : [aws_sns_topic.alerts[0].arn]
-  tags          = local.tags
-}
-
-resource "aws_cloudwatch_metric_alarm" "ecs_cpu" {
-  alarm_name          = "${local.prefix}-ecs-cpu"
-  alarm_description   = "ECS web service average CPU utilisation is above 80 percent."
-  namespace           = "AWS/ECS"
-  metric_name         = "CPUUtilization"
-  statistic           = "Average"
-  period              = 300
-  evaluation_periods  = 2
-  threshold           = 80
-  comparison_operator = "GreaterThanThreshold"
-  dimensions = {
-    ClusterName = aws_ecs_cluster.this.name
-    ServiceName = aws_ecs_service.web.name
-  }
-  alarm_actions = var.alarm_email == null ? [] : [aws_sns_topic.alerts[0].arn]
-  tags          = local.tags
-}
-
-resource "aws_sns_topic" "alerts" {
-  count = var.alarm_email == null ? 0 : 1
-  name  = "${local.prefix}-alerts"
-}
-
-resource "aws_sns_topic_subscription" "email" {
-  count     = var.alarm_email == null ? 0 : 1
-  topic_arn = aws_sns_topic.alerts[0].arn
-  protocol  = "email"
-  endpoint  = var.alarm_email
-}
-
-resource "aws_route53_record" "app" {
-  count   = var.route53_zone_id == "" ? 0 : 1
-  zone_id = var.route53_zone_id
-  name    = var.domain_name
-  type    = "A"
-
-  alias {
-    name                   = aws_lb.app.dns_name
-    zone_id                = aws_lb.app.zone_id
-    evaluate_target_health = true
-  }
-}
