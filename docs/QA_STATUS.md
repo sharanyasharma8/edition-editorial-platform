@@ -4,36 +4,36 @@
 **Release branch:** `deploy/edition-production-readiness`  
 **Purpose:** evidence log for the current deployment-readiness workstream. This is not a production release certification.
 
-## Latest CI evidence before the release-branch fixes
+## Latest completed CI evidence before the final E2E and WAF fixes
 
-GitHub Actions run [#46631796005](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46631796005) completed on 1 December 2026. This run predates the current release-branch fixes; do not treat it as verification of the new code.
+GitHub Actions run [#46641100832](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46641100832) completed on 1 December 2026 at release head `fe5816cd8672f16bcecce039c5c4484a73796b34`. It verifies the application/infrastructure changes before the last E2E credential-alignment, repeat-seed safeguard and WAF body-size override commits.
 
 | Job | Result | Evidence / limitation |
 |---|---|---|
-| Web quality and production build | **PASS** | Prisma generation/validation, TypeScript, ESLint, unit tests/coverage and Next production build passed on the prior branch. |
+| Web quality and production build | **PASS** | Prisma generation/validation, TypeScript, ESLint, unit tests/coverage and Next production build passed on the release branch. |
 | AI service contract and evaluation | **PASS** | FastAPI contracts and deterministic evaluation passed. This does not establish factuality or live-provider quality. |
 | Docker Compose integration smoke | **PASS** | All services started; readiness, seeded editor login and published-only GraphQL smoke checks passed. |
 | Storybook production build | **PASS** | Storybook built. Existing bundle and optional-content warnings remain. |
-| Browser E2E against PostgreSQL | **FAIL — 2 passed, 7 failed** | The Playwright web server started `.next/standalone/server.js` without copying `.next/static` and `public` into the standalone runtime. The browser screenshot showed the page without CSS; the console reported a generated stylesheet returned as `text/plain`. This cascaded into studio navigation failures. |
-| Lighthouse lab measurements | **FAIL** | The baseline report flagged missing meta descriptions in the initial document, insufficient small-text contrast, missing `fetchpriority=high` on the lead image, oversized responsive images and a back/forward-cache restriction caused by `Cache-Control: no-store` resources. The observed baseline category scores were approximately Performance 0.99–1.00, Accessibility 0.93–0.96, Best Practices 1.00 and SEO 0.92. These are baseline values from the old code, not scores for the current release branch. |
-| Terraform validation | **NOT RUN** | The earlier workflow attempted to validate `infra/aws/terraform` before that directory existed. The current branch adds the Terraform stack and a dedicated format/validate job; this job still needs to pass on the release branch. |
+| Browser E2E against PostgreSQL | **FAIL — 8 passed, 1 failed** | The standalone runtime and all publication/CSS checks passed. The remaining author-login check failed because the test typed `author-demo-pass` while the database seed was configured with `DEMO_AUTHOR_PASSWORD=edition-demo-pass`. The latest branch now reads credentials from the same environment used by the seed and includes a repeat-seed password-preservation check. Fresh E2E verification is pending. |
+| Lighthouse lab measurements | **PASS** | The final recorded run audited four representative reader routes (THE EDIT home/article and FORM home/article) with three samples each. Scores ranged Performance 0.99–1.00, Accessibility 0.98–1.00, Best Practices 1.00 and SEO 1.00. These are lab measurements on the CI runner, not field Core Web Vitals. Some non-blocking diagnostics (responsive image savings, render-blocking resources and modern/legacy JS transfer) remain. |
+| Terraform format and validation | **PASS** | `terraform fmt -check -recursive`, `terraform init -backend=false -lockfile=readonly` and `terraform validate` passed against the committed stack and provider lockfile. No AWS plan or resources were created. |
 
-Artifacts for the baseline run include the Playwright screenshots/traces and Lighthouse JSON/HTML reports. The failure above was confirmed from the actual job logs and report files, not inferred from the job conclusion alone.
+Artifacts for run #46641100832 include the Playwright screenshot/trace, Lighthouse JSON/HTML reports, Docker Compose logs and unit coverage. The reported scores and single E2E failure were confirmed from these artifacts and job logs.
 
-## Fixes now present on the release branch — awaiting fresh CI
+## Final changes on the current release branch — awaiting a fresh CI run
 
 The current branch contains these changes. They are implementation changes, not yet verified passes until GitHub Actions completes against this branch:
 
 | Area | Change | Verification still required |
 |---|---|---|
-| Playwright standalone runtime | E2E web server now copies `.next/static` and `public` into the standalone runtime before launching it. | Confirm CSS/images load and the full PostgreSQL E2E suite passes. |
+| Playwright standalone runtime | E2E web server copies `.next/static` and `public` into the standalone runtime before launching it. | Confirmed in the last CI run; all but one E2E test passed. |
 | E2E regression coverage | Publication identity test checks the document description and a computed site-header background colour. | Confirm assertions pass on CI. |
 | SEO metadata | Root metadata remains configured; publication, article, category, tag and search routes now supply descriptions. `htmlLimitedBots` is configured to keep metadata in the initial HTML head for HTML-only consumers. | Confirm Lighthouse SEO/meta-description assertion passes and inspect generated HTML. |
 | LCP and image delivery | Publication/article lead images now set high fetch priority, and article/card images use more realistic responsive `sizes` and reduced image quality. | Re-run Lighthouse on all four representative routes; review LCP and image savings. |
-| Contrast | Muted text and FORM accent tokens were darkened. | Re-run the contrast audit and manually inspect all publication and studio states. |
+| Contrast | Muted text and FORM accent tokens were darkened. | Lighthouse accessibility scored 0.98–1.00 on the four representative routes; manual WCAG review remains open. |
 | Browser cache | The no-store headers remain on sensitive/API resources. The Lighthouse back-forward-cache diagnostic is a warning because no-store is intentional for those resources. | Inspect final browser audit; do not weaken security headers merely to make this score pass. |
-| CI reliability | Node installs use `npm ci --include=dev`; unit tests use `NODE_ENV=test`; the Terraform job now targets the real stack. | Verify every CI job on the exact PR head SHA. |
-| AWS deployment | Terraform provisions a WAF-protected ALB, private ECS Fargate web/AI task, RDS, Redis, S3/CloudFront, Secrets Manager, EventBridge scheduler, logs and alarms. | Run `terraform fmt`, `terraform init -backend=false`, `terraform validate` in CI; review plan with account-specific inputs before applying. |
+| CI reliability | Node installs use `npm ci --include=dev`; unit tests use `NODE_ENV=test`; Terraform uses the committed provider lockfile in read-only mode. E2E author/editor credentials now come from the same environment as the seed. | Fresh CI required after the last fixes. |
+| AWS deployment | Terraform provisions a WAF-protected ALB, private ECS Fargate web/AI task, RDS, Redis, S3/CloudFront, Secrets Manager, EventBridge scheduler, logs and alarms. Scheduled publishing stays disabled during bootstrap/migrations and is activated only after health checks. | Terraform syntax/format passed. A reviewed, account-specific `terraform plan`, staging apply and runtime smoke test remain. |
 
 ## Previously verified local checks
 
@@ -56,7 +56,7 @@ The following were recorded for the local 11 November 2026 workspace snapshot. T
 
 ## Production readiness gates still open
 
-- Fresh CI passes on the exact release PR commit, including E2E, Lighthouse and Terraform formatting/validation.
+- Fresh CI passes on the exact latest release PR commit, especially PostgreSQL E2E after the credential and repeat-seed fixes, plus WAF Terraform validation.
 - AWS account inputs: protected staging/production GitHub Environments, OIDC role and least-privilege policy, remote state bucket, VPC/subnets and egress, ACM certificate, domain/DNS and cost approval.
 - Staging deployment and smoke test of login, RBAC, both publications, CMS edits, DB persistence, S3 upload/CloudFront retrieval, AI demo route, scheduled publishing, WAF metrics and CloudWatch alarms.
 - RDS restore drill and Redis failover verification. Configured backups alone are not proof of restoreability.
