@@ -348,8 +348,9 @@ resource "aws_ecr_lifecycle_policy" "web" {
       rulePriority = 1
       description  = "Retain the 20 most recent immutable release images."
       selection = {
-        tagStatus   = "tagged"
-        countType   = "imageCountMoreThan"
+        tagStatus      = "tagged"
+        tagPatternList = ["*"]
+        countType      = "imageCountMoreThan"
         countNumber = 20
       }
       action = { type = "expire" }
