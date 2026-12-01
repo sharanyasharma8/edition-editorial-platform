@@ -7,7 +7,7 @@ The repository-root `render.yaml` Blueprint creates exactly one Render web servi
 | Setting | Value |
 |---|---|
 | Service | `edition-editorial-platform` |
-| Runtime | Node.js 22 |
+| Runtime | Node.js 22.23.5 |
 | Region | Singapore |
 | Plan | Free |
 | Health check | `/api/health` |
