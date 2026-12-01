@@ -124,6 +124,10 @@ jobs:
           docker push "$WEB_REPOSITORY:$TF_VAR_web_image_tag"
           docker push "$AI_REPOSITORY:$TF_VAR_ai_image_tag"
 
+      - name: Pause scheduled publishing during the release
+        working-directory: infra/aws/terraform
+        run: terraform apply -input=false -auto-approve -target=aws_cloudwatch_event_target.scheduled_publishing -var="enable_scheduler=false"
+
       - name: Update the one-off database release task
         working-directory: infra/aws/terraform
         run: terraform apply -input=false -auto-approve -target=aws_ecs_task_definition.release
@@ -164,7 +168,7 @@ jobs:
         working-directory: infra/aws/terraform
         run: |
           set -euo pipefail
-          terraform plan -input=false -out=release.tfplan
+          terraform plan -input=false -var="enable_scheduler=false" -out=release.tfplan
           terraform apply -input=false -auto-approve release.tfplan
 
       - name: Wait for ECS deployment and HTTPS readiness
@@ -179,6 +183,10 @@ jobs:
           # Route traffic to the new ALB while preserving TLS SNI and the canonical Host header.
           # This also works when DNS is managed outside Route 53 and its record is created after bootstrap.
           curl --connect-to "$TF_VAR_domain_name:443:$ALB_DNS:443" --fail --silent --show-error --retry 24 --retry-delay 10 --retry-connrefused "https://$TF_VAR_domain_name/api/health"
+
+      - name: Re-enable scheduled publishing after the service is healthy
+        working-directory: infra/aws/terraform
+        run: terraform apply -input=false -auto-approve -target=aws_cloudwatch_event_target.scheduled_publishing -var="enable_scheduler=true"
 
       - name: Publish deployment summary
         if: success()
