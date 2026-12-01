@@ -39,9 +39,13 @@ locals {
 
   release_secrets = [
     { name = "DATABASE_URL", valueFrom = aws_secretsmanager_secret.database_url.arn },
-    { name = "REDIS_URL", valueFrom = aws_secretsmanager_secret.redis_url.arn },
     { name = "DEMO_EDITOR_PASSWORD", valueFrom = aws_secretsmanager_secret.editor_password.arn },
     { name = "DEMO_AUTHOR_PASSWORD", valueFrom = aws_secretsmanager_secret.author_password.arn }
+  ]
+
+  scheduler_secrets = [
+    { name = "DATABASE_URL", valueFrom = aws_secretsmanager_secret.database_url.arn },
+    { name = "CRON_SECRET", valueFrom = aws_secretsmanager_secret.cron_secret.arn }
   ]
 }
 
@@ -911,9 +915,7 @@ resource "aws_ecs_task_definition" "scheduler" {
     environment = concat(local.release_environment, [
       { name = "NEXT_PUBLIC_SITE_URL", value = "https://${var.domain_name}" }
     ])
-    secrets = concat(local.release_secrets, [
-      { name = "CRON_SECRET", valueFrom = aws_secretsmanager_secret.cron_secret.arn }
-    ])
+    secrets     = local.scheduler_secrets
     logConfiguration = {
       logDriver = "awslogs"
       options = {
