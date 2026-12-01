@@ -107,6 +107,12 @@ variable "enable_waf" {
   default     = true
 }
 
+variable "enable_scheduler" {
+  description = "Create the scheduled-publishing EventBridge target. Keep false during bootstrap until the web service is released."
+  type        = bool
+  default     = true
+}
+
 variable "backup_retention_days" {
   description = "Automated PostgreSQL backup retention."
   type        = number
