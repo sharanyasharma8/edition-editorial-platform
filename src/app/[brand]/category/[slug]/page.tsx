@@ -6,7 +6,7 @@ import { ArticleCard } from "@/components/ArticleCard";
 import { isBrandSlug, PUBLICATIONS } from "@/lib/brands";
 import { queryCategoryFeed } from "@/lib/graphql/client";
 import type { BrandSlug } from "@/lib/types";
-export async function generateMetadata({ params }: { params: Promise<{ brand: string; slug: string }> }): Promise<Metadata> { const { brand, slug } = await params; return isBrandSlug(brand) ? { title: `${slug} — ${PUBLICATIONS[brand].name}` } : {}; }
+export async function generateMetadata({ params }: { params: Promise<{ brand: string; slug: string }> }): Promise<Metadata> { const { brand, slug } = await params; return isBrandSlug(brand) ? { title: `${slug} — ${PUBLICATIONS[brand].name}`, description: `Explore ${decodeURIComponent(slug).replace(/-/g, " ")} stories from ${PUBLICATIONS[brand].name}, with reporting and perspectives from the EDITION journal.` } : {}; }
 export default async function CategoryPage({ params }: { params: Promise<{ brand: string; slug: string }> }) {
   const { brand, slug } = await params; if (!isBrandSlug(brand)) notFound();
   const category = decodeURIComponent(slug).replace(/-/g, " "); const stories = await queryCategoryFeed(brand as BrandSlug, category);
