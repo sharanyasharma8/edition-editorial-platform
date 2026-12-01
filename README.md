@@ -2,8 +2,8 @@
 
 EDITION is a portfolio project exploring how two distinct digital publications can share one publishing platform, editorial workspace, content model, and design system.
 
-- **THE EDIT** (\`/edit\`) — fashion, beauty, culture, and lifestyle.
-- **FORM** (\`/form\`) — architecture, interiors, art, and design.
+- **THE EDIT** (`/edit`) — fashion, beauty, culture, and lifestyle.
+- **FORM** (`/form`) — architecture, interiors, art, and design.
 
 Each publication has its own identity while sharing the same Next.js application and CMS. The project combines reader-facing editorial pages with role-aware content management and an optional AI editorial assistant.
 
@@ -60,34 +60,34 @@ This profile intentionally uses checked-in sample content, local JSON demo stora
 
 | Route | Purpose |
 |---|---|
-| \`/edit\` | THE EDIT homepage |
-| \`/form\` | FORM homepage |
-| \`/{brand}/{articleSlug}\` | Published article |
-| \`/{brand}/category/{categorySlug}\` | Publication category |
-| \`/{brand}/tag/{tagSlug}\` | Tag listing |
-| \`/{brand}/search\` | Publication search |
-| \`/author/{authorSlug}\` | Author profile |
-| \`/studio\` | Editorial studio and dashboard |
-| \`/studio/stories/new\` | Create a story |
-| \`/studio/stories/{id}/edit\` | Edit a story |
-| \`/studio/stories/{id}/versions\` | Story version history |
-| \`/studio/stories/{id}/preview\` | Authenticated private preview |
-| \`/studio/contributors\` | Contributor management |
-| \`/studio/taxonomy\` | Sections and tags |
-| \`/studio/media\` | Media library |
-| \`/studio/design-system\` | Design-system reference |
+| `/edit` | THE EDIT homepage |
+| `/form` | FORM homepage |
+| `/{brand}/{articleSlug}` | Published article |
+| `/{brand}/category/{categorySlug}` | Publication category |
+| `/{brand}/tag/{tagSlug}` | Tag listing |
+| `/{brand}/search` | Publication search |
+| `/author/{authorSlug}` | Author profile |
+| `/studio` | Editorial studio and dashboard |
+| `/studio/stories/new` | Create a story |
+| `/studio/stories/{id}/edit` | Edit a story |
+| `/studio/stories/{id}/versions` | Story version history |
+| `/studio/stories/{id}/preview` | Authenticated private preview |
+| `/studio/contributors` | Contributor management |
+| `/studio/taxonomy` | Sections and tags |
+| `/studio/media` | Media library |
+| `/studio/design-system` | Design-system reference |
 
 ### API surface
 
-- \`GET/POST /api/graphql\` — reader-facing GraphQL endpoint.
-- \`/api/auth/login\` and \`/api/auth/logout\` — studio authentication.
-- \`/api/cms/articles\` and \`/api/cms/articles/{id}\` — story operations.
-- \`/api/cms/articles/{id}/publish\` and \`/versions\` — publishing and version history.
-- \`/api/cms/media\` — media upload and listing.
-- \`/api/cms/contributors\` — contributor operations.
-- \`/api/cms/taxonomy\` — publication sections and shared tags.
-- \`/api/assistant\` and \`/api/assistant/stream\` — editorial-assistant operations.
-- \`/api/health\` and \`/api/health/live\` — readiness and liveness.
+- `GET/POST /api/graphql` — reader-facing GraphQL endpoint.
+- `/api/auth/login` and `/api/auth/logout` — studio authentication.
+- `/api/cms/articles` and `/api/cms/articles/{id}` — story operations.
+- `/api/cms/articles/{id}/publish` and `/versions` — publishing and version history.
+- `/api/cms/media` — media upload and listing.
+- `/api/cms/contributors` — contributor operations.
+- `/api/cms/taxonomy` — publication sections and shared tags.
+- `/api/assistant` and `/api/assistant/stream` — editorial-assistant operations.
+- `/api/health` and `/api/health/live` — readiness and liveness.
 
 ## Run locally
 
@@ -103,33 +103,33 @@ PostgreSQL and Redis are not required for the default local JSON demo. Docker is
 
 Clone the repository and create a local environment file:
 
-\`\`\`bash
+```bash
 git clone https://github.com/sharanyasharma8/edition-editorial-platform.git
 cd edition-editorial-platform
 cp .env.example .env.local
-\`\`\`
+```
 
 On Windows PowerShell, use:
 
-\`\`\`powershell
+```powershell
 Copy-Item .env.example .env.local
-\`\`\`
+```
 
-Edit \`.env.local\` before starting the app:
+Edit `.env.local` before starting the app:
 
-- Set \`SESSION_SECRET\` to a long, random value.
-- Set \`ENABLE_DEMO_AUTH=true\` to enable local demo logins.
-- Keep \`EDITION_USE_DB=false\` for the local JSON demo.
-- Keep \`AI_PROVIDER=demo\` for deterministic AI suggestions.
+- Set `SESSION_SECRET` to a long, random value.
+- Set `ENABLE_DEMO_AUTH=true` to enable local demo logins.
+- Keep `EDITION_USE_DB=false` for the local JSON demo.
+- Keep `AI_PROVIDER=demo` for deterministic AI suggestions.
 
 Install dependencies and start the development server:
 
-\`\`\`bash
+```bash
 npm ci
 npm run dev
-\`\`\`
+```
 
-Open [http://localhost:3000](http://localhost:3000). The root route redirects to \`/edit\`.
+Open [http://localhost:3000](http://localhost:3000). The root route redirects to `/edit`.
 
 ### Local demo accounts
 
@@ -137,70 +137,70 @@ The example environment file contains these local-only defaults:
 
 | Role | Email | Example password |
 |---|---|---|
-| Editor | \`editor@edition.studio\` | \`edition-demo-pass\` |
-| Author | \`author@edition.studio\` | \`author-demo-pass\` |
+| Editor | `editor@edition.studio` | `edition-demo-pass` |
+| Author | `author@edition.studio` | `author-demo-pass` |
 
-You can replace the email addresses and passwords with \`DEMO_EDITOR_EMAIL\`, \`DEMO_EDITOR_PASSWORD\`, \`DEMO_AUTHOR_EMAIL\`, and \`DEMO_AUTHOR_PASSWORD\`. Do not use the example passwords on a public deployment. Render asks for separate private editor and author passwords through Blueprint configuration; they are not stored in this README.
+You can replace the email addresses and passwords with `DEMO_EDITOR_EMAIL`, `DEMO_EDITOR_PASSWORD`, `DEMO_AUTHOR_EMAIL`, and `DEMO_AUTHOR_PASSWORD`. Do not use the example passwords on a public deployment. Render asks for separate private editor and author passwords through Blueprint configuration; they are not stored in this README.
 
 ### Optional: run the full Docker Compose stack
 
 The Compose configuration starts PostgreSQL, Redis, the FastAPI assistant, and the Next.js application. Create a Compose environment file:
 
-\`\`\`bash
+```bash
 cp .env.example .env
-\`\`\`
+```
 
-Set strong, unique values for \`SESSION_SECRET\` and \`AI_SERVICE_TOKEN\`, then run:
+Set strong, unique values for `SESSION_SECRET` and `AI_SERVICE_TOKEN`, then run:
 
-\`\`\`bash
+```bash
 docker compose up --build --wait
-\`\`\`
+```
 
 Open [http://localhost:3000](http://localhost:3000). Stop the services with:
 
-\`\`\`bash
+```bash
 docker compose down
-\`\`\`
+```
 
-To also delete the local database, cache, and upload volumes, run \`docker compose down --volumes\`. This permanently deletes data stored in those local Compose volumes.
+To also delete the local database, cache, and upload volumes, run `docker compose down --volumes`. This permanently deletes data stored in those local Compose volumes.
 
 ### Optional: use a separately managed PostgreSQL database
 
-Set \`EDITION_USE_DB=true\` and configure \`DATABASE_URL\` in \`.env.local\`. Then run:
+Set `EDITION_USE_DB=true` and configure `DATABASE_URL` in `.env.local`. Then run:
 
-\`\`\`bash
+```bash
 npx prisma generate
 npx prisma migrate deploy
 npm run db:seed
-\`\`\`
+```
 
-Redis can be configured separately through \`REDIS_URL\`. It is optional for the local demo.
+Redis can be configured separately through `REDIS_URL`. It is optional for the local demo.
 
 ### Optional: run the FastAPI service independently
 
 The Next.js application can use deterministic demo behaviour without a separate AI process. To start the Python service:
 
-\`\`\`bash
+```bash
 cd services/ai
 python -m venv .venv
 # Activate the virtual environment, then:
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8001
-\`\`\`
+```
 
-The health endpoint is [http://localhost:8001/v1/health](http://localhost:8001/v1/health). The service defaults to deterministic demo mode. The optional OpenAI provider requires \`OPENAI_API_KEY\`, \`AI_EXTERNAL_PROCESSING_ENABLED=true\`, and per-request editor consent before unpublished draft text is sent to an external provider.
+The health endpoint is [http://localhost:8001/v1/health](http://localhost:8001/v1/health). The service defaults to deterministic demo mode. The optional OpenAI provider requires `OPENAI_API_KEY`, `AI_EXTERNAL_PROCESSING_ENABLED=true`, and per-request editor consent before unpublished draft text is sent to an external provider.
 
 ## Deploy on Render Free
 
-The repository-root [\`render.yaml\`](./render.yaml) is a Render Blueprint. It defines one free web service:
+The repository-root [`render.yaml`](./render.yaml) is a Render Blueprint. It defines one free web service:
 
 | Setting | Configuration |
 |---|---|
-| Service | \`edition-editorial-platform\` |
+| Service | `edition-editorial-platform` |
 | Runtime | Node.js 22.23.5 |
 | Region | Singapore |
 | Plan | Free |
-| Health check | \`/api/health\` |
+| Health check | `/api/health` |
 | Content mode | Local JSON demo repository |
 | AI mode | Deterministic in-app demo |
 | Additional services | None |
@@ -209,13 +209,13 @@ To create another deployment:
 
 1. Open the [Render Dashboard](https://dashboard.render.com/).
 2. Select **New → Blueprint** and connect this GitHub repository.
-3. Select the branch containing \`render.yaml\` (currently \`deploy/edition-production-readiness\`).
+3. Select the branch containing `render.yaml` (currently `deploy/edition-production-readiness`).
 4. Review the Blueprint. It should create exactly one Singapore-region Free web service—no database, Key Value store, worker, cron job, or persistent disk.
-5. Supply unique, long \`DEMO_EDITOR_PASSWORD\` and \`DEMO_AUTHOR_PASSWORD\` values when prompted. Keep them private. Render generates \`SESSION_SECRET\`.
+5. Supply unique, long `DEMO_EDITOR_PASSWORD` and `DEMO_AUTHOR_PASSWORD` values when prompted. Keep them private. Render generates `SESSION_SECRET`.
 6. Apply the Blueprint and follow the build/deploy logs in the Render dashboard.
-7. When the service shows **Live**, open its \`onrender.com\` URL and check \`/api/health\`. The health endpoint should return HTTP 200 and identify the \`render-free-demo\` profile.
+7. When the service shows **Live**, open its `onrender.com` URL and check `/api/health`. The health endpoint should return HTTP 200 and identify the `render-free-demo` profile.
 
-The Blueprint builds Next.js in standalone mode, copies the static and public assets into the runtime output, then starts the standalone server. Render's generated public URL is mapped to \`NEXT_PUBLIC_SITE_URL\`.
+The Blueprint builds Next.js in standalone mode, copies the static and public assets into the runtime output, then starts the standalone server. Render's generated public URL is mapped to `NEXT_PUBLIC_SITE_URL`.
 
 For a detailed runbook, see [docs/RENDER_DEPLOYMENT.md](./docs/RENDER_DEPLOYMENT.md).
 
@@ -236,38 +236,38 @@ See [Render's official Free instance documentation](https://render.com/docs/free
 
 Install dependencies, then run the applicable checks from the repository root:
 
-\`\`\`bash
+```bash
 npm run typecheck
 npm run lint
 npm test
 npm run build
 npm run build-storybook
-\`\`\`
+```
 
 For browser tests, install Chromium and configure the test database/services as required by the CI workflow:
 
-\`\`\`bash
+```bash
 npx playwright install chromium
 npm run test:e2e
-\`\`\`
+```
 
-For the Python service, from \`services/ai\` with its virtual environment activated:
+For the Python service, from `services/ai` with its virtual environment activated:
 
-\`\`\`bash
+```bash
 pytest -q
 python evaluate.py
-\`\`\`
+```
 
 Useful development commands:
 
-- \`npm run storybook\` — start Storybook.
-- \`npm run test:watch\` — run Vitest in watch mode.
-- \`npm run test:coverage\` — run unit tests with coverage.
-- \`npm run db:seed\` — seed the configured database.
+- `npm run storybook` — start Storybook.
+- `npm run test:watch` — run Vitest in watch mode.
+- `npm run test:coverage` — run unit tests with coverage.
+- `npm run db:seed` — seed the configured database.
 
 ### Latest recorded CI verification
 
-GitHub Actions run [#46654733256](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46654733256) passed **all seven jobs** on commit \`254396c13e7567838851f897bbdba09654bcb9e4\`:
+GitHub Actions run [#46654733256](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46654733256) passed **all seven jobs** on commit `254396c13e7567838851f897bbdba09654bcb9e4`:
 
 1. Web quality, unit tests, and Next.js production build.
 2. FastAPI contract tests and deterministic AI evaluation.
@@ -283,7 +283,7 @@ This CI run verifies the repository's automated checks; it does not verify the a
 
 - New stories require an approved hero-image URL, meaningful alt text, and image credit.
 - The media library accepts JPEG, PNG, and WebP images. Galleries support up to 12 assets, each with its own alt text and credit.
-- Long-form copy uses a text-based block format: separate paragraphs with a blank line, prefix section headings with \`## \`, and prefix pull quotes with \`>\`.
+- Long-form copy uses a text-based block format: separate paragraphs with a blank line, prefix section headings with `## `, and prefix pull quotes with `>`.
 - The renderer outputs text nodes rather than arbitrary HTML.
 - Changing a published story to draft or review removes it from the public publication experience and requires confirmation.
 - CMS operations enforce permissions on the server; hiding a control in the UI is not the authorization boundary.
