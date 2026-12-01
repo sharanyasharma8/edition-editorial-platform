@@ -3,7 +3,7 @@ EDITION is a work-in-progress portfolio prototype of a shared digital publishing
 - THE EDIT (/edit) — fashion, beauty, culture and lifestyle.
 - FORM (/form) — architecture, interiors, art and design.
 The project explores how multiple publications can share one application, editorial workspace, content model and design system while retaining distinct brand identities. It combines reader-facing editorial experiences with a role-aware CMS and an optional AI editorial-assistant service.
-Project status — 1 December 2026: EDITION has a functioning local prototype, AWS Terraform infrastructure code and a manual OIDC-based deployment workflow. The deployment-readiness PR passed all seven CI jobs on 1 December 2026, including the production build, PostgreSQL browser tests (9/9), Docker Compose, Lighthouse and Terraform validation. No AWS resources have been provisioned and no public deployment has been performed; account/network/domain/cost prerequisites and a staging validation are still required. See [the QA status log](./docs/QA_STATUS.md) and [AWS deployment runbook](./docs/AWS_DEPLOYMENT.md).
+Project status — 1 December 2026: EDITION has a functioning local prototype and a Render Blueprint for a no-cost portfolio demo. The deployment branch configures one Singapore-region free web service and uses local JSON content storage plus deterministic AI demo output. It intentionally does not provision PostgreSQL, Redis, a separate AI service, a background worker, or a persistent disk. Render free services sleep after 15 minutes without traffic, and local CMS changes and media uploads can be lost on restart, deploy, or spin-down. This setup is for a portfolio demonstration, not production editorial data. See [the QA status log](./docs/QA_STATUS.md) and [Render deployment runbook](./docs/RENDER_DEPLOYMENT.md).
 
 At a glance
 Area	Current implementation
@@ -141,7 +141,7 @@ pytest -q
 python evaluate.py
 The project also includes a Lighthouse CI configuration and GitHub Actions workflows. Treat a check as passed only when the corresponding GitHub Actions job and its artifacts show a pass on the exact release commit.
 Verification snapshot
-The following results were recorded for the local 11 November 2026 snapshot and earlier CI runs; see [`docs/QA_STATUS.md`](./docs/QA_STATUS.md) for the more recent failure evidence and pending release-branch verification:
+The earlier deployment-readiness baseline passed its seven-job CI run on 1 December 2026. The Render-specific changes on this branch are checked by the updated CI workflow; see [`docs/QA_STATUS.md`](./docs/QA_STATUS.md) for the exact commit and current run status:
 - TypeScript typecheck and ESLint passed.
 - Unit tests passed: 16/16.
 - Playwright E2E tests passed: 9/9 in the recorded isolated PostgreSQL/Redis test environment.
@@ -149,16 +149,16 @@ The following results were recorded for the local 11 November 2026 snapshot and 
 - FastAPI tests passed: 14/14.
 - Deterministic AI contract evaluation passed: 15/15. This verifies response/contract conditions, not editorial quality or factual accuracy.
 - Storybook production build completed with warnings.
-The remaining release gates are: a green CI run on the final release commit, manual keyboard/screen-reader and responsive review, security/privacy and content-rights review, a restore drill, configured AWS prerequisites, and a staging deployment. No WCAG conformance level, penetration-test certification or production deployment is claimed.
+The remaining release gates are: a green CI run on the final Render deployment branch, manual keyboard/screen-reader and responsive review, security/privacy and content-rights review, verification of Render free-tier restart and data-loss behavior, and an actual Render deployment smoke test. No WCAG conformance level, penetration-test certification or production deployment is claimed.
 
 See [`docs/QA_STATUS.md`](./docs/QA_STATUS.md) for evidence, reproduction notes and limitations. See [`docs/REVIEW_GUIDE.md`](./docs/REVIEW_GUIDE.md) for the expected review process and [the pull request template](./.github/PULL_REQUEST_TEMPLATE.md) for proposed changes.
 Development roadmap
 EDITION is an evolving prototype. The next milestones are intended to move it closer to a production-oriented editorial platform. These are planned improvements, not features or validations claimed as complete.
 Engineering and infrastructure
 - CI reliability: Re-run the updated GitHub Actions workflow and resolve any remaining build, test or environment-specific failures.
-- Infrastructure as Code: Review and validate the Terraform stack in [`infra/aws/terraform`](./infra/aws/terraform/README.md). The stack is present, but it has not been applied to an AWS account.
-- Cloud deployment: Configure the protected GitHub `staging` and `production` Environments, AWS OIDC role, remote state bucket, VPC/subnets, ACM certificate and domain, then run the manual [`Deploy EDITION to AWS`](./.github/workflows/deploy-aws.yml) workflow. No AWS resources or live deployment are included in this snapshot.
-- Resilience and observability: Validate CloudWatch alarms, WAF metrics, RDS restore, Redis failover, scheduler retries, and incident/rollback runbooks in staging.
+- Render deployment: Keep the root [`render.yaml`](./render.yaml) Blueprint aligned with the single-service free demo profile and validate it in CI.
+- Cloud deployment: Connect the repository to Render, review the Blueprint, supply private CMS demo passwords, and deploy the Free web service by following [`docs/RENDER_DEPLOYMENT.md`](./docs/RENDER_DEPLOYMENT.md).
+- Free-tier boundaries: The Render demo has no durable database, persistent disk, Redis, scheduled worker, or managed backup. Design a durable-storage upgrade before production.
 - Authentication lifecycle: Add a reviewed invitation/onboarding flow, password reset, MFA, credential rotation and administrative account lifecycle.
 Performance, accessibility and responsive quality
 - Performance measurement: Run repeatable Lighthouse audits and establish baselines for LCP, INP and CLS before setting optimization targets.
@@ -179,14 +179,14 @@ Known limitations and important notes
 - Search and taxonomy vocabulary are derived from available editorial content. Editors can update contributor profiles and rename existing sections/tags; contributor account creation/deletion and creation/deletion of empty taxonomy terms are outside the current implementation.
 - The default AI mode is deterministic demo output, not a live LLM. OpenAI generation and embedding calls are optional and gated by server configuration and per-request editor consent.
 - The AI retrieval corpus is intentionally small. Automated contract checks do not establish editorial quality, factual accuracy or suitability for publication.
-- The repository includes an S3 media adapter and Terraform deployment stack. AWS resources still require account-specific inputs and explicit deployment; no AWS environment or live URL has been provisioned.
+- The repository retains an optional S3 media adapter for a future externally configured storage service, but the Render Free Blueprint does not set it up. Local JSON CMS edits and uploaded files are ephemeral on Render Free, and no AWS account or resources are required for this deployment.
 - Demo articles reference remote Unsplash images. Verify licences, usage permissions and credits, and replace demo assets before a public launch.
 - The project is a portfolio prototype. Complete security, privacy, accessibility, performance, operational and content-rights reviews before any production use.
 Documentation
 - [Architecture](./docs/ARCHITECTURE.md)
 - [QA status and verification evidence](./docs/QA_STATUS.md)
-- [AWS deployment runbook](./docs/AWS_DEPLOYMENT.md)
-- [AWS Terraform infrastructure](./infra/aws/terraform/README.md)
+- [Render free deployment runbook](./docs/RENDER_DEPLOYMENT.md)
+- [Render Blueprint](./render.yaml)
 - [Security notes](./docs/SECURITY.md)
 - [Performance notes](./docs/PERFORMANCE.md)
 - [Content rights](./docs/CONTENT_RIGHTS.md)

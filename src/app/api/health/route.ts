@@ -5,6 +5,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const freeDemo = process.env.RENDER_FREE_DEMO === "true";
+  const skippedDependencies: string[] = [];
   const checks: Record<string, boolean> = { web: true, database: true, redis: true, ai: true };
 
   if (process.env.EDITION_USE_DB === "true") {
@@ -15,11 +17,17 @@ export async function GET() {
       console.error("[edition] Readiness database check failed.", error);
       checks.database = false;
     }
+  } else if (freeDemo) {
+    skippedDependencies.push("database");
   } else if (process.env.NODE_ENV === "production") {
     checks.database = false;
   }
 
-  checks.redis = await checkRedisConnection();
+  if (freeDemo && !process.env.REDIS_URL) {
+    skippedDependencies.push("redis");
+  } else {
+    checks.redis = await checkRedisConnection();
+  }
 
   if (process.env.AI_SERVICE_URL) {
     try {
@@ -31,6 +39,8 @@ export async function GET() {
     } catch {
       checks.ai = false;
     }
+  } else if (freeDemo && (process.env.AI_PROVIDER || "demo").toLowerCase() === "demo") {
+    skippedDependencies.push("ai-service");
   } else if (process.env.NODE_ENV === "production") {
     checks.ai = false;
   }
@@ -39,7 +49,9 @@ export async function GET() {
   return NextResponse.json({
     status: ready ? "ok" : "not_ready",
     service: "edition-web",
+    profile: freeDemo ? "render-free-demo" : "standard",
     checks,
+    skippedDependencies,
     timestamp: new Date().toISOString(),
   }, {
     status: ready ? 200 : 503,
