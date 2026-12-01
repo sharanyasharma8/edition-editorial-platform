@@ -915,7 +915,7 @@ resource "aws_ecs_task_definition" "scheduler" {
     environment = concat(local.release_environment, [
       { name = "NEXT_PUBLIC_SITE_URL", value = "https://${var.domain_name}" }
     ])
-    secrets     = local.scheduler_secrets
+    secrets = local.scheduler_secrets
     logConfiguration = {
       logDriver = "awslogs"
       options = {
