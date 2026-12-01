@@ -61,10 +61,9 @@ variable "certificate_arn" {
 }
 
 variable "route53_zone_id" {
-  description = "Optional Route 53 hosted zone ID. When supplied, Terraform creates an A/AAAA alias for domain_name."
+  description = "Optional Route 53 hosted zone ID. When supplied, Terraform creates an A alias for domain_name."
   type        = string
-  default     = null
-  nullable    = true
+  default     = ""
 }
 
 variable "web_image_tag" {
