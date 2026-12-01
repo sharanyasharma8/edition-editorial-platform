@@ -30,13 +30,39 @@
 |---|---|---|
 | Docker image / Docker Compose smoke test | **NOT RUN** | Docker is available, but the complete Compose stack smoke test has not been run. |
 | Redis failure/recovery behavior | **NOT RUN** | E2E passed with a healthy isolated Redis instance; outage and recovery behavior remains untested. |
-| Terraform format / init / validate / plan | **NOT RUN** | No Terraform CLI validation or plan was run. |
+| Terraform format / init / validate / plan | **NOT APPLICABLE — NO FILES** | No Terraform configuration exists in the repository; the previous CI job referenced a nonexistent path and has been removed until infrastructure code is added. |
 | Lighthouse lab audit | **NOT RUN** | Requires successful production build and browser. Four audit URLs target the two publication homepages and one seeded article per brand. No score, LCP, CLS or INP measurement is claimed. |
 | WCAG 2.2 AA audit | **NOT RUN** | Automated and manual keyboard, screen-reader, contrast, focus, zoom and reduced-motion review remain. |
 | Responsive visual review | **NOT RUN** | Desktop, tablet, and mobile screenshots/layouts have not been formally reviewed. |
-| AWS deployment / live demo | **NOT RUN** | Requires a real AWS account, configured GitHub OIDC role/environment, state bucket, VPC/subnets, domain/site URL, certificate and cost approval. No cloud resources or public URL exist. |
+| AWS deployment / live demo | **NOT IMPLEMENTED** | The repository contains no deployable Terraform stack or AWS deployment workflow. See [the AWS deployment roadmap](./AWS_DEPLOYMENT.md). |
 
-## CI configured (not yet executed here)
+## GitHub Actions baseline — run 7 (29 November 2026)
+
+This historical run was triggered by draft PR #1 from `portfolio/ai-governance-case-study`. It provides hosted-run evidence for that commit, not a fresh run of the CI fixes in this branch.
+
+| Job | Result | Evidence |
+|---|---|---|
+| Web quality and production build | **FAIL** | Prisma validation, TypeScript and ESLint passed. Unit tests reached 20 passed / 1 failed; `SearchExperience.test.tsx` failed because the job-level `NODE_ENV=production` caused React Testing Library to use the production React build (`React.act is not a function`). The production build step did not run. |
+| Terraform configuration validation | **FAIL** | The workflow referenced `infra/aws/terraform`, which does not exist in the repository. |
+| Docker Compose integration smoke | **PASS** | Services became ready; seeded editor authentication and published-only GraphQL checks passed. |
+| AI service contract and evaluation | **PASS** | Contract tests and deterministic evaluation completed successfully. |
+| Storybook production build | **PASS** | Storybook build completed. |
+| Browser E2E / Lighthouse | **SKIPPED** | Both jobs depend on the web-quality job, so they did not run after its failure. |
+
+The current remediation branch sets `NODE_ENV=test` only for the Vitest step, uses lockfile-based `npm ci` installation, and removes the nonfunctional Terraform job until infrastructure code exists. Re-run results must be recorded here after GitHub Actions completes; no pass is claimed for the remediation yet.
+
+## CI workflow coverage
+
+`.github/workflows/ci.yml` currently defines jobs for:
+
+- Node dependency installation, Prisma client generation and validation, TypeScript, ESLint, Vitest and Next production build.
+- FastAPI tests and deterministic AI contract evaluation.
+- Playwright E2E using PostgreSQL, migrations and seed data.
+- Docker Compose integration smoke: service readiness, demo editor login and published-only GraphQL behavior.
+- Storybook production build.
+- Lighthouse lab reports for both brands and seeded articles.
+
+Terraform validation is intentionally not configured until an actual infrastructure directory and Terraform files are committed. The GitHub Actions run above is the baseline; check the current PR's checks for the latest remediation evidence.
 
 `.github/workflows/ci.yml` defines jobs for:
 
