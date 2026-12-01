@@ -82,7 +82,7 @@ variable "ai_image_tag" {
 variable "desired_count" {
   description = "Number of web tasks. Bootstrap apply uses 0 until the first image is pushed and database migrations complete."
   type        = number
-  default     = 1
+  default     = 2
 
   validation {
     condition     = var.desired_count >= 0 && var.desired_count <= 4
@@ -93,7 +93,7 @@ variable "desired_count" {
 variable "db_instance_class" {
   description = "RDS PostgreSQL instance class. Review current regional availability and cost before deployment."
   type        = string
-  default     = "db.t4g.micro"
+  default     = "db.t4g.small"
 }
 
 variable "redis_node_type" {
