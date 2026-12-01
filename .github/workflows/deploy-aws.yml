@@ -135,12 +135,12 @@ jobs:
           CLUSTER="$(terraform -chdir=infra/aws/terraform output -raw ecs_cluster_name)"
           TASK_DEFINITION="$(terraform -chdir=infra/aws/terraform output -raw release_task_definition_arn)"
           SECURITY_GROUP="$(terraform -chdir=infra/aws/terraform output -raw application_security_group_id)"
-          NETWORK_CONFIGURATION="$(python - <<'PY'
+          NETWORK_CONFIGURATION="$(APP_SECURITY_GROUP="$SECURITY_GROUP" python - <<'PY'
           import json, os
           print(json.dumps({
               "awsvpcConfiguration": {
                   "subnets": json.loads(os.environ["TF_VAR_private_subnet_ids"]),
-                  "securityGroups": [os.popen("terraform -chdir=infra/aws/terraform output -raw application_security_group_id").read().strip()],
+                  "securityGroups": [os.environ["APP_SECURITY_GROUP"]],
                   "assignPublicIp": "DISABLED"
               }
           }))
@@ -173,8 +173,7 @@ jobs:
         run: |
           set -euo pipefail
           CLUSTER="$(terraform -chdir=infra/aws/terraform output -raw ecs_cluster_name)"
-          SERVICE="${TF_VAR_environment}-web"
-          # Resource name is prefixed with the Terraform name variable (edition by default).
+          # The infrastructure stack uses the stable resource prefix "edition".
           SERVICE="edition-$TF_VAR_environment-web"
           aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
           curl --fail --silent --show-error --retry 24 --retry-delay 10 --retry-connrefused "https://$TF_VAR_domain_name/api/health"
