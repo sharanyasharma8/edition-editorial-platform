@@ -599,6 +599,16 @@ resource "aws_wafv2_web_acl" "app" {
       managed_rule_group_statement {
         name        = "AWSManagedRulesCommonRuleSet"
         vendor_name = "AWS"
+
+        # Multipart image uploads are limited to 5 MiB and validated by the application.
+        # Count (rather than block) this managed rule because WAF's body inspection
+        # window is smaller than valid editorial image uploads.
+        rule_action_override {
+          name = "SizeRestrictions_BODY"
+          action_to_use {
+            count {}
+          }
+        }
       }
     }
 
