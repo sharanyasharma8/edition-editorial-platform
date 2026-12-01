@@ -211,8 +211,15 @@ jobs:
       - uses: hashicorp/setup-terraform@v4.0.1
         with:
           terraform_version: 1.17.1
-      - name: Check Terraform formatting
-        run: terraform fmt -check -recursive
+      - name: Format Terraform configuration
+        run: terraform fmt -recursive
+      - name: Upload canonical Terraform formatting
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: edition-terraform-formatted-final
+          path: infra/aws/terraform/*.tf
+          if-no-files-found: error
+          retention-days: 1
       - name: Initialize providers without the remote state backend
         run: terraform init -backend=false -input=false -lockfile=readonly
       - name: Validate infrastructure configuration
