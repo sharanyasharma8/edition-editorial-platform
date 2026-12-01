@@ -119,10 +119,10 @@ jobs:
           WEB_REPOSITORY="$(terraform -chdir=infra/aws/terraform output -raw web_repository_url)"
           AI_REPOSITORY="$(terraform -chdir=infra/aws/terraform output -raw ai_repository_url)"
           aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "${WEB_REPOSITORY%%/*}"
-          docker build --pull --build-arg "NEXT_PUBLIC_SITE_URL=https://$TF_VAR_domain_name" -t "$WEB_REPOSITORY:$GITHUB_SHA" .
-          docker build --pull -f services/ai/Dockerfile -t "$AI_REPOSITORY:$GITHUB_SHA" .
-          docker push "$WEB_REPOSITORY:$GITHUB_SHA"
-          docker push "$AI_REPOSITORY:$GITHUB_SHA"
+          docker build --pull --build-arg "NEXT_PUBLIC_SITE_URL=https://$TF_VAR_domain_name" -t "$WEB_REPOSITORY:$TF_VAR_web_image_tag" .
+          docker build --pull -f services/ai/Dockerfile -t "$AI_REPOSITORY:$TF_VAR_ai_image_tag" .
+          docker push "$WEB_REPOSITORY:$TF_VAR_web_image_tag"
+          docker push "$AI_REPOSITORY:$TF_VAR_ai_image_tag"
 
       - name: Update the one-off database release task
         working-directory: infra/aws/terraform
@@ -165,7 +165,6 @@ jobs:
         run: |
           set -euo pipefail
           terraform plan -input=false -out=release.tfplan
-          terraform show -no-color release.tfplan >> "$GITHUB_STEP_SUMMARY"
           terraform apply -input=false -auto-approve release.tfplan
 
       - name: Wait for ECS deployment and HTTPS readiness
