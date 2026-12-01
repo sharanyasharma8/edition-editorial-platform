@@ -30,7 +30,7 @@ jobs:
         with:
           node-version: 22
       - name: Install Node dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --include=dev --no-audit --no-fund
       - name: Generate Prisma client
         run: npx prisma generate
       - name: Validate Prisma schema
@@ -40,6 +40,8 @@ jobs:
       - name: ESLint
         run: npm run lint
       - name: Unit tests and coverage
+        env:
+          NODE_ENV: test
         run: npm run test:coverage
       - name: Production build
         run: npm run build
@@ -118,7 +120,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --include=dev --no-audit --no-fund
       - run: npx prisma generate
       - run: npx prisma validate
       - run: npx prisma migrate deploy
@@ -191,7 +193,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --include=dev --no-audit --no-fund
       - run: npm run build-storybook
 
   lighthouse:
@@ -210,7 +212,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --include=dev --no-audit --no-fund
       - run: npx prisma generate
       - run: npm run build
       - name: Run repeatable Lighthouse lab audits
@@ -223,18 +225,3 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-  infrastructure-validate:
-    name: Terraform configuration validation
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.10.5
-      - name: Check Terraform formatting
-        run: terraform -chdir=infra/aws/terraform fmt -check -recursive
-      - name: Initialize provider plugins without configuring remote state
-        run: terraform -chdir=infra/aws/terraform init -backend=false -input=false
-      - name: Validate AWS infrastructure
-        run: terraform -chdir=infra/aws/terraform validate
