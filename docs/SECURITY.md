@@ -12,7 +12,7 @@
 - Media uploads require editor permissions, have a 5 MB size cap, allow-list image types, and validate file signatures. Article image URLs are restricted to the dynamic local-media handler and supported HTTPS image/CDN hosts. Local reads accept only generated UUID filenames; metadata-write failures attempt to roll back the file or S3 object.
 - The FastAPI service requires a shared bearer token in production and is not exposed through the public ALB.
 - Production responses include a restrictive Content Security Policy, HSTS, frame denial, MIME sniffing protection and a restrictive referrer policy.
-- The AWS stack associates a WAF Web ACL with the public ALB (managed common, known-bad-input and SQL injection rules plus an IP rate limit).
+- The AWS stack associates a WAF Web ACL with the public ALB (managed common, known-bad-input and SQL injection rules plus an IP rate limit). The common-rule body-size subrule is configured to Count because legitimate 5 MB media uploads exceed WAF's body-inspection window; the application remains responsible for the 5 MB limit, MIME allow-list and binary signature checks.
 - S3 media storage is private by default; CloudFront uses Origin Access Control.
 
 ## Before any public production deployment
@@ -30,6 +30,6 @@
 ## Known boundaries
 
 - Local JSON mode and its process-local rate-limit fallback are single-instance demo conveniences, not durable production services. Do not enable `ENABLE_DEMO_AUTH` in public production.
-- Initial editor/author credentials are generated and stored in Secrets Manager, then seeded as scrypt password hashes. Password reset, MFA, invitations and ongoing identity lifecycle still need a separate implementation.
+- Initial editor/author credentials are generated and stored in Secrets Manager, then seeded as scrypt password hashes on first account creation. Repeat deployments preserve existing password hashes. Password reset, MFA, invitations and ongoing identity lifecycle still need a separate controlled procedure or implementation.
 - AI prompt-injection resistance and factual reliability require ongoing red-team evaluation; model output is not automatically trustworthy.
 - `/api/health/live` is a liveness check; `/api/health` requires durable PostgreSQL, Redis and the configured AI sidecar for production readiness. Local JSON demo mode may omit PostgreSQL/Redis. Private draft previews require an authenticated owner/editor session and carry `noindex` metadata.
