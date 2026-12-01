@@ -8,7 +8,7 @@ The deploy workflow is manual-only, uses GitHub OIDC short-lived credentials, an
 
 The stack in [infra/aws/terraform](../infra/aws/terraform/README.md) provisions:
 
-- Public Application Load Balancer with HTTP-to-HTTPS redirect, ACM certificate and private ECS target.
+- Public Application Load Balancer with HTTP-to-HTTPS redirect, ACM certificate, AWS WAF managed rule groups and per-IP rate limiting, and a private ECS target.
 - Private ECS Fargate service with Next.js and the FastAPI AI sidecar in a single task.
 - A separate one-off release task for `prisma migrate deploy` and the idempotent initial CMS seed.
 - EventBridge scheduled ECS tasks that invoke scheduled publication every five minutes.
@@ -27,7 +27,7 @@ Before dispatching the workflow, prepare:
 2. **VPC and subnets.** Provide at least two public subnets in different Availability Zones and at least two private subnets in different Availability Zones. Public subnets need an Internet Gateway route. Private subnets need NAT egress or suitable VPC endpoints for ECR API/DKR, S3, CloudWatch Logs and Secrets Manager. The scheduled publisher also calls the HTTPS application hostname, so its private subnet needs outbound connectivity to the public ALB hostname (normally NAT).
 3. **Domain and TLS.** Create the application DNS name and request/validate an ACM certificate for that exact name in the ALB region. Provide the certificate ARN. When using Route 53, provide the hosted-zone ID and the stack creates an A alias; otherwise create an A/ALIAS record to the ALB DNS output yourself.
 4. **Remote state bucket.** Pre-create an S3 bucket in the same region for Terraform state. Enable bucket versioning and default encryption; restrict access to the deployment role. Terraform 1.10+ uses the S3 native lock file (`use_lockfile=true`). Do not disable state locking or share a state key between environments.
-5. **Cost approval.** Production defaults to two web tasks, Multi-AZ PostgreSQL and a two-node Redis replication group. The ALB, NAT, RDS, Redis, Fargate, S3, CloudFront, ECR, Secrets Manager and CloudWatch are billable. Review the AWS Pricing Calculator and approve the monthly spend before the first apply.
+5. **Cost approval.** Production defaults to two web tasks, Multi-AZ PostgreSQL and a two-node Redis replication group. The ALB, WAF, NAT, RDS, Redis, Fargate, S3, CloudFront, ECR, Secrets Manager and CloudWatch are billable. Review the AWS Pricing Calculator and approve the monthly spend before the first apply.
 6. **Egress and provider choices.** The default AI provider is deterministic demo mode and makes no external model calls. OpenAI mode needs an `OPENAI_API_KEY` secret and a separate privacy/data-processing review. External draft processing remains disabled by default; set the operator flag only after that review.
 
 ## GitHub configuration
