@@ -45,7 +45,7 @@ jobs:
 
     steps:
       - name: Check out release source
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Configure short-lived AWS credentials with OIDC
         uses: aws-actions/configure-aws-credentials@v6.3.1
@@ -56,7 +56,7 @@ jobs:
           mask-aws-account-id: true
 
       - name: Install Terraform
-        uses: hashicorp/setup-terraform@v4
+        uses: hashicorp/setup-terraform@v4.0.1
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
@@ -108,8 +108,8 @@ jobs:
 
       - name: Set immutable release image tags
         run: |
-          echo "TF_VAR_web_image_tag=$GITHUB_SHA" >> "$GITHUB_ENV"
-          echo "TF_VAR_ai_image_tag=$GITHUB_SHA" >> "$GITHUB_ENV"
+          echo "TF_VAR_web_image_tag=sha-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
+          echo "TF_VAR_ai_image_tag=sha-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
 
       - name: Build and publish immutable application images
         working-directory: .
@@ -176,7 +176,10 @@ jobs:
           # The infrastructure stack uses the stable resource prefix "edition".
           SERVICE="edition-$TF_VAR_environment-web"
           aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
-          curl --fail --silent --show-error --retry 24 --retry-delay 10 --retry-connrefused "https://$TF_VAR_domain_name/api/health"
+          ALB_DNS="$(terraform -chdir=infra/aws/terraform output -raw load_balancer_dns_name)"
+          # Route traffic to the new ALB while preserving TLS SNI and the canonical Host header.
+          # This also works when DNS is managed outside Route 53 and its record is created after bootstrap.
+          curl --connect-to "$TF_VAR_domain_name:443:$ALB_DNS:443" --fail --silent --show-error --retry 24 --retry-delay 10 --retry-connrefused "https://$TF_VAR_domain_name/api/health"
 
       - name: Publish deployment summary
         if: success()
@@ -187,6 +190,8 @@ jobs:
             echo "- Environment: $TF_VAR_environment"
             echo "- Commit: $GITHUB_SHA"
             echo "- URL: https://$TF_VAR_domain_name"
+            echo "- ALB DNS target: $(terraform -chdir=infra/aws/terraform output -raw load_balancer_dns_name)"
+            echo "- Media CDN: $(terraform -chdir=infra/aws/terraform output -raw media_cdn_domain)"
             echo "- Web image: $TF_VAR_web_image_tag"
             echo "- AI image: $TF_VAR_ai_image_tag"
             echo
