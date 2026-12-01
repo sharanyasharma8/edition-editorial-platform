@@ -39,9 +39,11 @@ Lighthouse artifact: [JSON and HTML reports](https://github.com/sharanyasharma8/
 
 ## Deployment status
 
-**Render configuration is committed; no Render service has been created and no public URL has been deployed by this repository change.** Creating the service requires the repository owner to connect GitHub to Render and approve the Blueprint.
+**The project owner reports that the Render Free service has been deployed.** Public URL: [https://edition-editorial-platform.onrender.com](https://edition-editorial-platform.onrender.com).
 
-Follow [the Render deployment runbook](./RENDER_DEPLOYMENT.md). Before approving the Blueprint, verify that it creates only the single Free web service; do not add a Free Postgres database for long-term data because Render Free Postgres expires after 30 days.
+The URL has been recorded from the project owner. An independent HTTP health check and post-deployment reader/CMS smoke test are still pending: the host could not be retrieved from the assistant's network environment, so no HTTP status or runtime behaviour is claimed here. In the Render dashboard, confirm the latest deploy is **Live**, then verify that `/api/health` returns HTTP 200 and identifies the `render-free-demo` profile.
+
+Follow [the Render deployment runbook](./RENDER_DEPLOYMENT.md) for the expected one-service Free configuration and the post-deployment test list. Do not add a Free Postgres database for long-term data because Render Free Postgres expires after 30 days.
 
 ## Known limitations of the Render Free profile
 
