@@ -3,7 +3,7 @@ EDITION is a work-in-progress portfolio prototype of a shared digital publishing
 - THE EDIT (/edit) — fashion, beauty, culture and lifestyle.
 - FORM (/form) — architecture, interiors, art and design.
 The project explores how multiple publications can share one application, editorial workspace, content model and design system while retaining distinct brand identities. It combines reader-facing editorial experiences with a role-aware CMS and an optional AI editorial-assistant service.
-Project status — 11 November 2026: The current snapshot has a functioning local prototype and has passed the locally recorded checks listed below. It is not a production deployment or a claim of production readiness. Several operational, performance, accessibility and infrastructure tasks remain on the roadmap. See [the QA status log](./docs/QA_STATUS.md) for the verification record and limitations.
+Project status — 1 December 2026: EDITION has a functioning local prototype, CI, AWS Terraform infrastructure code and a manual OIDC-based deployment workflow. These changes have not provisioned AWS resources or deployed a public site. The release branch is undergoing CI verification; production readiness is not certified. See [the QA status log](./docs/QA_STATUS.md) and [AWS deployment runbook](./docs/AWS_DEPLOYMENT.md) for evidence and external prerequisites.
 
 At a glance
 Area	Current implementation
@@ -139,9 +139,9 @@ npm run storybook
 For the Python service, from services/ai with its virtual environment activated:
 pytest -q
 python evaluate.py
-The project also includes a Lighthouse CI configuration and GitHub Actions workflows. Their presence is not evidence that a check has passed; results must be reviewed from the corresponding run and artifacts.
+The project also includes a Lighthouse CI configuration and GitHub Actions workflows. Treat a check as passed only when the corresponding GitHub Actions job and its artifacts show a pass on the exact release commit.
 Verification snapshot
-The following results are recorded in [`docs/QA_STATUS.md`](./docs/QA_STATUS.md) for the 11 November 2026 workspace snapshot:
+The following results were recorded for the local 11 November 2026 snapshot and earlier CI runs; see [`docs/QA_STATUS.md`](./docs/QA_STATUS.md) for the more recent failure evidence and pending release-branch verification:
 - TypeScript typecheck and ESLint passed.
 - Unit tests passed: 16/16.
 - Playwright E2E tests passed: 9/9 in the recorded isolated PostgreSQL/Redis test environment.
@@ -149,16 +149,16 @@ The following results are recorded in [`docs/QA_STATUS.md`](./docs/QA_STATUS.md)
 - FastAPI tests passed: 14/14.
 - Deterministic AI contract evaluation passed: 15/15. This verifies response/contract conditions, not editorial quality or factual accuracy.
 - Storybook production build completed with warnings.
-The following have not been verified as complete: Docker Compose smoke test, Lighthouse measurements, WCAG/accessibility audit, responsive visual review, production infrastructure validation and an AWS deployment. No Lighthouse score, Core Web Vitals result, WCAG conformance level or live production URL is claimed.
+The remaining release gates are: a green CI run on the final release commit, manual keyboard/screen-reader and responsive review, security/privacy and content-rights review, a restore drill, configured AWS prerequisites, and a staging deployment. No WCAG conformance level, penetration-test certification or production deployment is claimed.
 
 See [`docs/QA_STATUS.md`](./docs/QA_STATUS.md) for evidence, reproduction notes and limitations. See [`docs/REVIEW_GUIDE.md`](./docs/REVIEW_GUIDE.md) for the expected review process and [the pull request template](./.github/PULL_REQUEST_TEMPLATE.md) for proposed changes.
 Development roadmap
 EDITION is an evolving prototype. The next milestones are intended to move it closer to a production-oriented editorial platform. These are planned improvements, not features or validations claimed as complete.
 Engineering and infrastructure
 - CI reliability: Re-run the updated GitHub Actions workflow and resolve any remaining build, test or environment-specific failures.
-- Infrastructure as Code: Add and review a real Terraform configuration before reintroducing Terraform formatting, initialization and validation to CI.
-- Cloud deployment: Design and validate a deployment using managed PostgreSQL, Redis, object storage, secrets management, HTTPS and appropriate network boundaries. No AWS resources or live deployment are included in this snapshot.
-- Resilience and observability: Expand structured logging, service-level monitoring, alerting, failure-recovery tests and operational runbooks.
+- Infrastructure as Code: Review and validate the Terraform stack in [`infra/aws/terraform`](./infra/aws/terraform/README.md). The stack is present, but it has not been applied to an AWS account.
+- Cloud deployment: Configure the protected GitHub `staging` and `production` Environments, AWS OIDC role, remote state bucket, VPC/subnets, ACM certificate and domain, then run the manual [`Deploy EDITION to AWS`](./.github/workflows/deploy-aws.yml) workflow. No AWS resources or live deployment are included in this snapshot.
+- Resilience and observability: Validate CloudWatch alarms, WAF metrics, RDS restore, Redis failover, scheduler retries, and incident/rollback runbooks in staging.
 - Authentication lifecycle: Add a reviewed invitation/onboarding flow, password reset, MFA, credential rotation and administrative account lifecycle.
 Performance, accessibility and responsive quality
 - Performance measurement: Run repeatable Lighthouse audits and establish baselines for LCP, INP and CLS before setting optimization targets.
@@ -179,13 +179,14 @@ Known limitations and important notes
 - Search and taxonomy vocabulary are derived from available editorial content. Editors can update contributor profiles and rename existing sections/tags; contributor account creation/deletion and creation/deletion of empty taxonomy terms are outside the current implementation.
 - The default AI mode is deterministic demo output, not a live LLM. OpenAI generation and embedding calls are optional and gated by server configuration and per-request editor consent.
 - The AI retrieval corpus is intentionally small. Automated contract checks do not establish editorial quality, factual accuracy or suitability for publication.
-- The repository includes an S3 media adapter, but it does not include a deployable Terraform stack or provisioned AWS infrastructure. Cloud deployment remains planned.
+- The repository includes an S3 media adapter and Terraform deployment stack. AWS resources still require account-specific inputs and explicit deployment; no AWS environment or live URL has been provisioned.
 - Demo articles reference remote Unsplash images. Verify licences, usage permissions and credits, and replace demo assets before a public launch.
 - The project is a portfolio prototype. Complete security, privacy, accessibility, performance, operational and content-rights reviews before any production use.
 Documentation
 - [Architecture](./docs/ARCHITECTURE.md)
 - [QA status and verification evidence](./docs/QA_STATUS.md)
-- [AWS deployment roadmap](./docs/AWS_DEPLOYMENT.md)
+- [AWS deployment runbook](./docs/AWS_DEPLOYMENT.md)
+- [AWS Terraform infrastructure](./infra/aws/terraform/README.md)
 - [Security notes](./docs/SECURITY.md)
 - [Performance notes](./docs/PERFORMANCE.md)
 - [Content rights](./docs/CONTENT_RIGHTS.md)
