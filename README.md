@@ -13,7 +13,7 @@ Each publication has its own identity while sharing the same Next.js application
 
 ## Project status
 
-EDITION is configured as a **Render Free portfolio demo**, and the project owner has deployed the service at the URL above. The URL is recorded here, but an independent HTTP health check and reader/CMS smoke test have not yet been confirmed. Check the Render dashboard for the current deploy state and follow the post-deployment checks in [the QA status log](./docs/QA_STATUS.md).
+EDITION is deployed as a **Render Free portfolio demo** at the URL above. The Render dashboard showed the service as **Live** on commit `254396c`, and the owner-provided `/api/health` response reported `status: ok` with the `render-free-demo` profile on 1 December 2026. This confirms the service started and its app health endpoint responded. The response separately lists `database`, `redis`, and `ai-service` under `skippedDependencies`; those optional services are not provisioned in this Free profile. Reader-page, login, CMS-write, and upload smoke tests remain to be completed.
 
 This profile intentionally uses checked-in sample content, local JSON demo storage, and deterministic in-app AI responses. It does not provision a database, Redis, a separate AI service, a background worker, scheduled publishing, or persistent disk. It is suitable for demonstrating the product, not for storing important editorial data or operating a production publication.
 
