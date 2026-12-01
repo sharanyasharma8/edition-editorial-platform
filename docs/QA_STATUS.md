@@ -2,68 +2,82 @@
 
 **Snapshot date:** 1 December 2026  
 **Release branch:** `deploy/edition-production-readiness`  
-**Purpose:** evidence log for the current deployment-readiness workstream. This is not a production release certification.
+**Verified head:** `706e3dc8a6bf318955a81677d4f7aa5a3ce3f1e8`  
+**Pull request:** [#3 — Prepare EDITION for AWS release](https://github.com/sharanyasharma8/edition-editorial-platform/pull/3)
 
-## Latest completed CI evidence before the final E2E and WAF fixes
+## Final CI result
 
-GitHub Actions run [#46641100832](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46641100832) completed on 1 December 2026 at release head `fe5816cd8672f16bcecce039c5c4484a73796b34`. It verifies the application/infrastructure changes before the last E2E credential-alignment, repeat-seed safeguard and WAF body-size override commits.
+<badge>PASS — all 7 jobs</badge>
 
-| Job | Result | Evidence / limitation |
+GitHub Actions run [#46646464750](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46646464750) completed successfully on the exact verified head above.
+
+| Job | Result | Evidence |
 |---|---|---|
-| Web quality and production build | **PASS** | Prisma generation/validation, TypeScript, ESLint, unit tests/coverage and Next production build passed on the release branch. |
-| AI service contract and evaluation | **PASS** | FastAPI contracts and deterministic evaluation passed. This does not establish factuality or live-provider quality. |
-| Docker Compose integration smoke | **PASS** | All services started; readiness, seeded editor login and published-only GraphQL smoke checks passed. |
-| Storybook production build | **PASS** | Storybook built. Existing bundle and optional-content warnings remain. |
-| Browser E2E against PostgreSQL | **FAIL — 8 passed, 1 failed** | The standalone runtime and all publication/CSS checks passed. The remaining author-login check failed because the test typed `author-demo-pass` while the database seed was configured with `DEMO_AUTHOR_PASSWORD=edition-demo-pass`. The latest branch now reads credentials from the same environment used by the seed and includes a repeat-seed password-preservation check. Fresh E2E verification is pending. |
-| Lighthouse lab measurements | **PASS** | The final recorded run audited four representative reader routes (THE EDIT home/article and FORM home/article) with three samples each. Scores ranged Performance 0.99–1.00, Accessibility 0.98–1.00, Best Practices 1.00 and SEO 1.00. These are lab measurements on the CI runner, not field Core Web Vitals. Some non-blocking diagnostics (responsive image savings, render-blocking resources and modern/legacy JS transfer) remain. |
-| Terraform format and validation | **PASS** | `terraform fmt -check -recursive`, `terraform init -backend=false -lockfile=readonly` and `terraform validate` passed against the committed stack and provider lockfile. No AWS plan or resources were created. |
+| Web quality and production build | **PASS** | Prisma generation/validation, TypeScript, ESLint, unit tests/coverage and Next.js production build passed. |
+| AI service contract and evaluation | **PASS** | FastAPI contract tests and deterministic evaluation passed. This is not a model factuality or live-provider quality certification. |
+| Storybook production build | **PASS** | Production Storybook build completed. |
+| Docker Compose integration smoke | **PASS** | Compose config validated; web, database, Redis and AI services started; readiness, seeded editor sign-in and published-only GraphQL checks passed. |
+| Terraform format and validation | **PASS** | Strict `terraform fmt -check -recursive`, init with committed provider lockfile in read-only mode, and `terraform validate` all passed. No cloud resources were created. |
+| Browser E2E against PostgreSQL | **PASS — 9/9** | PostgreSQL migrations and seed completed, a second seed with changed candidate passwords preserved the existing accounts, and all nine Playwright tests passed. |
+| Lighthouse lab measurements | **PASS** | Three samples each across THE EDIT home/article and FORM home/article; category and key-audit results below. |
 
-Artifacts for run #46641100832 include the Playwright screenshot/trace, Lighthouse JSON/HTML reports, Docker Compose logs and unit coverage. The reported scores and single E2E failure were confirmed from these artifacts and job logs.
+### Lighthouse results
 
-## Final changes on the current release branch — awaiting a fresh CI run
+Latest run artifact: [Lighthouse JSON and HTML reports](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46646464750/artifacts/15488466388).
 
-The current branch contains these changes. They are implementation changes, not yet verified passes until GitHub Actions completes against this branch:
+Across the 12 samples (four routes × three runs):
 
-| Area | Change | Verification still required |
-|---|---|---|
-| Playwright standalone runtime | E2E web server copies `.next/static` and `public` into the standalone runtime before launching it. | Confirmed in the last CI run; all but one E2E test passed. |
-| E2E regression coverage | Publication identity test checks the document description and a computed site-header background colour. | Confirm assertions pass on CI. |
-| SEO metadata | Root metadata remains configured; publication, article, category, tag and search routes now supply descriptions. `htmlLimitedBots` is configured to keep metadata in the initial HTML head for HTML-only consumers. | Confirm Lighthouse SEO/meta-description assertion passes and inspect generated HTML. |
-| LCP and image delivery | Publication/article lead images now set high fetch priority, and article/card images use more realistic responsive `sizes` and reduced image quality. | Re-run Lighthouse on all four representative routes; review LCP and image savings. |
-| Contrast | Muted text and FORM accent tokens were darkened. | Lighthouse accessibility scored 0.98–1.00 on the four representative routes; manual WCAG review remains open. |
-| Browser cache | The no-store headers remain on sensitive/API resources. The Lighthouse back-forward-cache diagnostic is a warning because no-store is intentional for those resources. | Inspect final browser audit; do not weaken security headers merely to make this score pass. |
-| CI reliability | Node installs use `npm ci --include=dev`; unit tests use `NODE_ENV=test`; Terraform uses the committed provider lockfile in read-only mode. E2E author/editor credentials now come from the same environment as the seed. | Fresh CI required after the last fixes. |
-| AWS deployment | Terraform provisions a WAF-protected ALB, private ECS Fargate web/AI task, RDS, Redis, S3/CloudFront, Secrets Manager, EventBridge scheduler, logs and alarms. Scheduled publishing stays disabled during bootstrap/migrations and is activated only after health checks. | Terraform syntax/format passed. A reviewed, account-specific `terraform plan`, staging apply and runtime smoke test remain. |
+| Measurement | Observed result |
+|---|---:|
+| Performance | **98–100** |
+| Accessibility | **98–100** |
+| Best Practices | **100** |
+| SEO | **100** |
+| Largest Contentful Paint | **~0.53–0.84 seconds** |
+| Cumulative Layout Shift | **0** |
+| Color contrast audit | **100%** |
+| Meta description audit | **100%** |
+| Back/forward cache audit | **100%** |
 
-## Previously verified local checks
+These are Lighthouse desktop lab measurements from the GitHub Actions runner. They are not field Core Web Vitals, a formal WCAG 2.2 AA audit, or a guarantee of identical performance on every device/network.
 
-The following were recorded for the local 11 November 2026 workspace snapshot. They are historical evidence and do not replace a new run against the current release commit.
+## Issues found and fixes implemented
 
-| Check | Result | Evidence and limits |
-|---|---|---|
-| npm dependency install | **PASS** | `package-lock.json` is present; clean installs should use `npm ci`. |
-| Prisma validation/client generation | **PASS** | Local `prisma validate` and `prisma generate` passed. |
-| TypeScript typecheck | **PASS** | `tsc --noEmit` passed. |
-| ESLint | **PASS** | `eslint .` completed without errors. |
-| Vitest / React Testing Library | **PASS — 16/16** | Seven unit-test files passed in the local run. |
-| Next.js production build | **PASS** | Production build generated static pages and build traces. |
-| Playwright E2E | **PASS — 9/9** | A prior local run passed with isolated PostgreSQL and Redis. This does not override the more recent CI failure above. |
-| Storybook build | **PASS WITH WARNINGS** | Storybook output generated; bundle and optional MDX warnings remain. |
-| FastAPI tests | **PASS — 14/14** | Service tests include privacy/consent gates. |
-| Deterministic AI contract evaluation | **PASS — 15/15** | Three scenarios × five contract checks; not an editorial-quality or factuality score. |
-| Python compilation | **PASS** | `python -m compileall -q app tests evaluate.py` passed in the service directory. |
-| FastAPI process integration | **PASS** | Local Uvicorn health and protected endpoint checks passed; no external LLM call was exercised. |
+| Issue | Fix |
+|---|---|
+| Unit tests inherited React's production runtime and failed on `React.act`. | Unit test step explicitly uses `NODE_ENV=test`. |
+| Playwright standalone server initially omitted static assets, resulting in unstyled pages. | E2E server prepares the standalone runtime with `.next/static` and `public`; visual and metadata assertions were added. |
+| Author E2E test used a password that differed from the CI-seeded user. | All studio E2E sign-ins use the same environment credentials as the seed. |
+| Re-running the release seed could have reset operator-rotated user passwords. | User upserts preserve existing password hashes; PostgreSQL CI explicitly verifies this behavior. |
+| Multipart upload size could be bypassed when Content-Length was absent. | Media route enforces a streaming cap on the whole request before multipart parsing, then applies per-file size, MIME and binary-signature checks. |
+| A WAF body-size block could reject valid 5 MB editorial uploads before application validation. | AWS WAF counts that specific managed size rule; the application applies the bounded 5 MB validation. |
+| Scheduled publishing could start during initial bootstrap or migrations. | The deploy workflow keeps the EventBridge target disabled until the service passes HTTPS readiness. |
+| Migration/scheduler tasks were receiving unused secrets. | Task definitions now expose only the secrets each one needs. |
+| Terraform validation initially pointed to a nonexistent directory and the configuration needed formatting. | The real stack is present, formatted, provider-pinned and validated in CI. |
 
-## Production readiness gates still open
+## Deployment status — important distinction
 
-- Fresh CI passes on the exact latest release PR commit, especially PostgreSQL E2E after the credential and repeat-seed fixes, plus WAF Terraform validation.
-- AWS account inputs: protected staging/production GitHub Environments, OIDC role and least-privilege policy, remote state bucket, VPC/subnets and egress, ACM certificate, domain/DNS and cost approval.
-- Staging deployment and smoke test of login, RBAC, both publications, CMS edits, DB persistence, S3 upload/CloudFront retrieval, AI demo route, scheduled publishing, WAF metrics and CloudWatch alarms.
-- RDS restore drill and Redis failover verification. Configured backups alone are not proof of restoreability.
-- Manual WCAG 2.2 AA-oriented review: keyboard-only use, focus order/visibility, screen-reader labels, zoom/reflow, reduced motion and contrast on all major reader/CMS routes. No conformance claim is made.
-- Responsive visual review across mobile, tablet and desktop for reader pages, login, CMS editor and media library.
-- Security/privacy review, account lifecycle (password reset/MFA/invitations), dependency/container review, penetration testing, and approval before enabling external AI processing.
-- Replace or verify demo editorial material and every image license/permission/credit before public launch.
+**The repository is prepared for a controlled AWS deployment, but no AWS deployment has been performed.** CI proves that the code, container integration, browser flows, Lighthouse checks and Terraform configuration pass. It does not prove that the target AWS account, network, domain, costs or runtime behavior are ready.
+
+The manual-only [Deploy EDITION to AWS](../.github/workflows/deploy-aws.yml) workflow requires the account-specific setup in [the AWS deployment runbook](./AWS_DEPLOYMENT.md):
+
+- protected GitHub Environments named `staging` and `production`, with production approval;
+- least-privilege AWS OIDC role and trust policy;
+- remote Terraform state bucket with encryption/versioning/locking;
+- existing VPC, public/private subnets and private-task egress;
+- ACM certificate, domain/DNS and regional availability;
+- cost approval and staging smoke-test approval.
+
+The deployment workflow intentionally does not run automatically on PRs or pushes. The AWS deployment will remain manual until those prerequisites are configured and reviewed.
+
+## Production gates still open after CI
+
+- Run the manual workflow against **staging** and verify ALB/TLS, login and RBAC, article create/edit/publish, durable database writes, S3 upload/CloudFront retrieval, AI demo behavior, scheduler, WAF metrics and CloudWatch alerts.
+- Perform an RDS restore drill and validate Redis failover/recovery. Automated backups alone are not proof of recoverability.
+- Complete a manual WCAG 2.2 AA-oriented review (keyboard, focus order, screen reader, zoom/reflow, reduced motion) and responsive visual review of reader and CMS pages.
+- Complete security/privacy, dependency/container and penetration testing. Add MFA, account invitations and password reset before onboarding a broader editorial team.
+- Confirm legal rights, image licenses and credits for all demo editorial material before publishing publicly.
+- Review production AWS cost and scaling configuration against expected traffic before enabling the production environment.
 
 ## Reproduction commands
 
@@ -81,15 +95,13 @@ npx playwright install --with-deps chromium
 npm run test:e2e
 npm run lighthouse
 
-# Terraform configuration validation (no AWS resources are created)
+# Terraform configuration checks (no AWS resources are created)
 terraform -chdir=infra/aws/terraform fmt -check -recursive
-terraform -chdir=infra/aws/terraform init -backend=false -input=false
+terraform -chdir=infra/aws/terraform init -backend=false -lockfile=readonly
 terraform -chdir=infra/aws/terraform validate
 
-# Python AI service
+# FastAPI service
 cd services/ai
 pytest -q
 python evaluate.py
 ```
-
-A green CI run and a successful Terraform validation do not prove a production deployment. The deployment workflow is manual-only and requires account-specific inputs, reviewed costs and an approved staging-to-production release.
