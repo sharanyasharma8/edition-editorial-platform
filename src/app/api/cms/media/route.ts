@@ -76,14 +76,50 @@ export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ error: "Cross-origin mutation is not allowed." }, { status: 403 });
   if (user.role === "AUTHOR") return NextResponse.json({ error: "Media uploads require editor permissions." }, { status: 403 });
 
+  const maxMultipartBytes = maxUploadBytes + 128 * 1024;
   const declaredLength = Number(request.headers.get("content-length") || 0);
-  if (declaredLength > maxUploadBytes + 128 * 1024) {
+  if (declaredLength > maxMultipartBytes) {
     return NextResponse.json({ error: "Multipart uploads must not exceed 5 MB per image." }, { status: 413 });
   }
 
+  // Bound the complete request body before multipart parsing. Content-Length is
+  // optional on streamed requests, so it cannot be the only size guard.
+  const reader = request.body?.getReader();
+  if (!reader) return NextResponse.json({ error: "Missing upload body." }, { status: 400 });
+
+  const chunks: Uint8Array[] = [];
+  let bodyBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bodyBytes += value.byteLength;
+      if (bodyBytes > maxMultipartBytes) {
+        await reader.cancel().catch(() => undefined);
+        return NextResponse.json({ error: "Multipart uploads must not exceed 5 MB per image." }, { status: 413 });
+      }
+      chunks.push(value);
+    }
+  } catch (error) {
+    console.warn("[edition] Could not read bounded media request body.", error);
+    return NextResponse.json({ error: "Invalid multipart upload." }, { status: 400 });
+  } finally {
+    reader.releaseLock();
+  }
+
   let form: FormData;
-  try { form = await request.formData(); }
-  catch { return NextResponse.json({ error: "Invalid multipart upload." }, { status: 400 }); }
+  try {
+    const headers = new Headers(request.headers);
+    headers.delete("content-length");
+    const boundedRequest = new Request(request.url, {
+      method: "POST",
+      headers,
+      body: Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)), bodyBytes),
+    });
+    form = await boundedRequest.formData();
+  } catch {
+    return NextResponse.json({ error: "Invalid multipart upload." }, { status: 400 });
+  }
 
   const file = form.get("file");
   const metadata = z.object({
