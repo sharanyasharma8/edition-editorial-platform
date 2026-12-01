@@ -260,7 +260,7 @@ resource "aws_security_group" "redis" {
 resource "aws_db_instance" "postgres" {
   identifier                   = "${local.prefix}-postgres"
   engine                       = "postgres"
-  engine_version               = "16"
+  multi_az                     = var.environment == "production"
   instance_class               = var.db_instance_class
   allocated_storage            = 20
   max_allocated_storage        = 100
@@ -296,7 +296,7 @@ resource "aws_elasticache_replication_group" "redis" {
   engine                     = "redis"
   engine_version             = "7.1"
   node_type                  = var.redis_node_type
-  num_cache_clusters         = 1
+  num_cache_clusters         = var.environment == "production" ? 2 : 1
   port                       = 6379
   parameter_group_name       = "default.redis7"
   subnet_group_name          = aws_elasticache_subnet_group.redis.name
@@ -304,8 +304,8 @@ resource "aws_elasticache_replication_group" "redis" {
   at_rest_encryption_enabled = true
   transit_encryption_enabled = true
   auth_token                 = random_password.redis.result
-  automatic_failover_enabled = false
-  multi_az_enabled           = false
+  automatic_failover_enabled = var.environment == "production"
+  multi_az_enabled           = var.environment == "production"
   apply_immediately          = var.environment == "staging"
 
   tags = local.tags
@@ -392,6 +392,23 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "media" {
   rule {
     apply_server_side_encryption_by_default {
       sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "media" {
+  bucket = aws_s3_bucket.media.id
+
+  rule {
+    id     = "expire-noncurrent-media-versions"
+    status = "Enabled"
+
+    filter {
+      prefix = "editorial/"
+    }
+
+    noncurrent_version_expiration {
+      noncurrent_days = 90
     }
   }
 }
@@ -927,7 +944,7 @@ resource "aws_sns_topic_subscription" "email" {
 }
 
 resource "aws_route53_record" "app" {
-  count   = var.route53_zone_id == null ? 0 : 1
+  count   = var.route53_zone_id == "" ? 0 : 1
   zone_id = var.route53_zone_id
   name    = var.domain_name
   type    = "A"
