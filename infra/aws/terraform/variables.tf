@@ -101,6 +101,12 @@ variable "redis_node_type" {
   default     = "cache.t4g.micro"
 }
 
+variable "enable_waf" {
+  description = "Attach AWS WAF managed protections and an IP rate limit to the public ALB."
+  type        = bool
+  default     = true
+}
+
 variable "backup_retention_days" {
   description = "Automated PostgreSQL backup retention."
   type        = number
