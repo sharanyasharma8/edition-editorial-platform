@@ -1,8 +1,15 @@
 import { test, expect } from "@playwright/test";
 
+const editorEmail = process.env.DEMO_EDITOR_EMAIL ?? "editor@edition.studio";
+const editorPassword = process.env.DEMO_EDITOR_PASSWORD ?? "edition-demo-pass";
+const authorEmail = process.env.DEMO_AUTHOR_EMAIL ?? "author@edition.studio";
+const authorPassword = process.env.DEMO_AUTHOR_PASSWORD ?? "author-demo-pass";
+
 test("THE EDIT and FORM expose distinct publication identities", async ({ page }) => {
   await page.goto("/edit");
   await expect(page.locator(".wordmark-edit")).toContainText("EDIT");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /.{30,}/);
+  await expect.poll(() => page.locator(".site-header").evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgb(244, 240, 233)");
   await page.getByRole("link", { name: /FORM/ }).first().click();
   await expect(page.locator(".wordmark-form")).toContainText("FORM");
 });
@@ -15,16 +22,16 @@ test("story search supports filtering", async ({ page }) => {
 
 test("demo editor can authenticate into the studio", async ({ page }) => {
   await page.goto("/studio");
-  await page.getByLabel(/EMAIL ADDRESS/i).fill("editor@edition.studio");
-  await page.getByLabel(/PASSWORD/i).fill("edition-demo-pass");
+  await page.getByLabel(/EMAIL ADDRESS/i).fill(editorEmail);
+  await page.getByLabel(/PASSWORD/i).fill(editorPassword);
   await page.getByRole("button", { name: /ENTER THE STUDIO/ }).click();
   await expect(page.getByText("All stories", { exact: false })).toBeVisible();
 });
 
 test("authors can save drafts but cannot publish them", async ({ page }) => {
   await page.goto("/studio");
-  await page.getByLabel(/EMAIL ADDRESS/i).fill("author@edition.studio");
-  await page.getByLabel(/PASSWORD/i).fill("author-demo-pass");
+  await page.getByLabel(/EMAIL ADDRESS/i).fill(authorEmail);
+  await page.getByLabel(/PASSWORD/i).fill(authorPassword);
   await page.getByRole("button", { name: /ENTER THE STUDIO/ }).click();
   await expect(page.getByText("All stories", { exact: false })).toBeVisible();
 
@@ -83,7 +90,7 @@ test("public GraphQL returns only published stories", async ({ request }) => {
 test("editors can preview an unpublished story without publishing it", async ({ page }) => {
   await page.goto("/studio");
   await page.getByLabel(/EMAIL ADDRESS/i).fill("editor@edition.studio");
-  await page.getByLabel(/PASSWORD/i).fill("edition-demo-pass");
+  await page.getByLabel(/PASSWORD/i).fill(editorPassword);
   await page.getByRole("button", { name: /ENTER THE STUDIO/ }).click();
   await expect(page.getByText("All stories", { exact: false })).toBeVisible();
 
@@ -120,7 +127,7 @@ test("editors can preview an unpublished story without publishing it", async ({ 
 test("editors can maintain contributor profiles and shared taxonomy", async ({ page }) => {
   await page.goto("/studio");
   await page.getByLabel(/EMAIL ADDRESS/i).fill("editor@edition.studio");
-  await page.getByLabel(/PASSWORD/i).fill("edition-demo-pass");
+  await page.getByLabel(/PASSWORD/i).fill(editorPassword);
   await page.getByRole("button", { name: /ENTER THE STUDIO/ }).click();
   await expect(page.getByText("All stories", { exact: false })).toBeVisible();
 
@@ -153,7 +160,7 @@ test("editors can maintain contributor profiles and shared taxonomy", async ({ p
 test("media-library uploads retain filename, format, size, uploader and credit", async ({ page }) => {
   await page.goto("/studio");
   await page.getByLabel(/EMAIL ADDRESS/i).fill("editor@edition.studio");
-  await page.getByLabel(/PASSWORD/i).fill("edition-demo-pass");
+  await page.getByLabel(/PASSWORD/i).fill(editorPassword);
   await page.getByRole("button", { name: /ENTER THE STUDIO/ }).click();
   await expect(page.getByText("All stories", { exact: false })).toBeVisible();
 
@@ -192,7 +199,7 @@ test("media-library uploads retain filename, format, size, uploader and credit",
 test("scheduled stories can be returned to draft and published by the protected scheduler", async ({ page }) => {
   await page.goto("/studio");
   await page.getByLabel(/EMAIL ADDRESS/i).fill("editor@edition.studio");
-  await page.getByLabel(/PASSWORD/i).fill("edition-demo-pass");
+  await page.getByLabel(/PASSWORD/i).fill(editorPassword);
   await page.getByRole("button", { name: /ENTER THE STUDIO/ }).click();
   await expect(page.getByText("All stories", { exact: false })).toBeVisible();
 

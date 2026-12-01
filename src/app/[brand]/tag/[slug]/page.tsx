@@ -1,10 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
+import type { Metadata } from "next";
 import { ArticleCard } from "@/components/ArticleCard";
 import { isBrandSlug, PUBLICATIONS } from "@/lib/brands";
 import { queryTagFeed } from "@/lib/graphql/client";
 import type { BrandSlug } from "@/lib/types";
+export async function generateMetadata({ params }: { params: Promise<{ brand: string; slug: string }> }): Promise<Metadata> {
+  const { brand, slug } = await params;
+  if (!isBrandSlug(brand)) return {};
+  const tag = decodeURIComponent(slug).replace(/-/g, " ");
+  return { title: `#${tag} — ${PUBLICATIONS[brand].name}`, description: `Discover EDITION stories tagged ${tag} in the ${PUBLICATIONS[brand].name} journal.` };
+}
 export default async function TagPage({ params }: { params: Promise<{ brand: string; slug: string }> }) {
   const { brand, slug } = await params; if (!isBrandSlug(brand)) notFound();
   const tag = decodeURIComponent(slug).replace(/-/g, " "); const stories = await queryTagFeed(brand as BrandSlug, tag);

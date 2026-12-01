@@ -18,8 +18,7 @@ export function isSameOriginRequest(request: Request): boolean {
 }
 
 export function getClientAddress(request: Request): string {
-  // AWS ALB appends the connecting client address to X-Forwarded-For. Use the
-  // last entry, and ensure any upstream proxy is trusted and sanitises this header.
+  // Use the rightmost address appended by the trusted hosting ingress proxy.
   const chain = request.headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean);
   return chain?.at(-1) || request.headers.get("x-real-ip") || "unknown";
 }

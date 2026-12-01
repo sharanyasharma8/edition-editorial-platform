@@ -1,193 +1,318 @@
 # EDITION — Multi-brand editorial publishing platform
-EDITION is a work-in-progress portfolio prototype of a shared digital publishing platform for two fictional editorial brands:
-- THE EDIT (/edit) — fashion, beauty, culture and lifestyle.
-- FORM (/form) — architecture, interiors, art and design.
-The project explores how multiple publications can share one application, editorial workspace, content model and design system while retaining distinct brand identities. It combines reader-facing editorial experiences with a role-aware CMS and an optional AI editorial-assistant service.
-Project status — 11 November 2026: The current snapshot has a functioning local prototype and has passed the locally recorded checks listed below. It is not a production deployment or a claim of production readiness. Several operational, performance, accessibility and infrastructure tasks remain on the roadmap. See [the QA status log](./docs/QA_STATUS.md) for the verification record and limitations.
 
-At a glance
-Area	Current implementation
-Reader experience	Two brand-configured publication sites, article pages, categories, tags, search and author pages
-Editorial workspace	Dashboard, story creation/editing, private previews, versions, contributors, taxonomy and media library
-Application	Next.js App Router, React, TypeScript and Server Components
-APIs	GraphQL Yoga for reader-facing queries; REST route handlers for studio operations
-Persistence	Prisma schema and migrations for PostgreSQL, plus a local JSON demo repository
-Supporting services	Optional Redis integration and a separate FastAPI editorial-assistant service
-Component development	Storybook
-Quality tooling	Vitest, React Testing Library, Playwright, ESLint and Lighthouse CI configuration
-Local orchestration	Dockerfiles and Docker Compose
-CI	GitHub Actions for application, AI-service, browser, container and Storybook checks
+EDITION is a portfolio project exploring how two distinct digital publications can share one publishing platform, editorial workspace, content model, and design system.
 
+- **THE EDIT** (`/edit`) — fashion, beauty, culture, and lifestyle.
+- **FORM** (`/form`) — architecture, interiors, art, and design.
 
-Technology stack
-- Frontend: Next.js 15 App Router, React 19, TypeScript, CSS and Server Components.
-- API layer: GraphQL Yoga at /api/graphql; Next.js REST route handlers for authentication, CMS, media and AI proxy operations.
-- Data: PostgreSQL, Prisma ORM, SQL migrations and seed data; local JSON storage for the lightweight demo mode.
-- Caching and rate limiting: Optional Redis integration.
-- AI service: Python, FastAPI and Pydantic, with deterministic demo responses and optional OpenAI integration/embeddings.
-- Testing and UI development: Vitest, React Testing Library, Playwright and Storybook.
-- Build and orchestration: Docker, Docker Compose and GitHub Actions.
-Local setup
-Requirements
-- Node.js 22 LTS is the recommended version for local development and matches the CI configuration.
+Each publication has its own identity while sharing the same Next.js application and CMS. The project combines reader-facing editorial pages with role-aware content management and an optional AI editorial assistant.
+
+## Live demo
+
+**[Open EDITION on Render](https://edition-editorial-platform.onrender.com)** — public deployment URL supplied by the project owner.
+
+## Project status
+
+EDITION is deployed as a **Render Free portfolio demo** at the URL above. The Render dashboard showed the service as **Live** on commit `254396c`, and the owner-provided `/api/health` response reported `status: ok` with the `render-free-demo` profile on 1 December 2026. This confirms the service started and its app health endpoint responded. The response separately lists `database`, `redis`, and `ai-service` under `skippedDependencies`; those optional services are not provisioned in this Free profile. Reader-page, login, CMS-write, and upload smoke tests remain to be completed.
+
+This profile intentionally uses checked-in sample content, local JSON demo storage, and deterministic in-app AI responses. It does not provision a database, Redis, a separate AI service, a background worker, scheduled publishing, or persistent disk. It is suitable for demonstrating the product, not for storing important editorial data or operating a production publication.
+
+- [Render deployment guide](./docs/RENDER_DEPLOYMENT.md)
+- [QA status and verification evidence](./docs/QA_STATUS.md)
+- [Architecture overview](./docs/ARCHITECTURE.md)
+
+## Features
+
+### Reader experience
+- Separate THE EDIT and FORM publication homepages.
+- Long-form article pages, category and tag listings, search, and author profiles.
+- Published-content filtering for reader-facing queries.
+- Metadata and social-sharing metadata for publication and article routes.
+
+### Editorial studio
+- Editorial dashboard and role-aware author/editor access.
+- Story creation, editing, private previews, publishing controls, and version history.
+- Contributor profile management.
+- Publication sections and shared-tag management.
+- Media library with JPEG, PNG, and WebP uploads.
+- Article hero images and galleries, including alt text and image credits.
+
+### Editorial assistant
+- Deterministic demo suggestions are available without an external model provider.
+- An optional FastAPI service provides the separate AI-service integration.
+- External model processing is disabled by default and requires server-side enablement plus request-level editor consent.
+- AI suggestions are for human review; the assistant does not publish stories.
+
+## Technology stack
+
+| Area | Technology |
+|---|---|
+| Web application | Next.js 15 App Router, React 19, TypeScript |
+| UI and styling | CSS, shared design system, Storybook |
+| Reader API | GraphQL Yoga |
+| CMS/API operations | Next.js REST route handlers |
+| Durable data option | PostgreSQL, Prisma ORM, SQL migrations |
+| Demo data mode | Local JSON repository |
+| Optional cache | Redis |
+| AI service | Python, FastAPI, Pydantic |
+| Tests | Vitest, React Testing Library, Playwright, pytest |
+| Quality tooling | ESLint, TypeScript, Lighthouse CI |
+| Local orchestration | Docker and Docker Compose |
+| CI | GitHub Actions |
+
+## Application routes
+
+| Route | Purpose |
+|---|---|
+| `/edit` | THE EDIT homepage |
+| `/form` | FORM homepage |
+| `/{brand}/{articleSlug}` | Published article |
+| `/{brand}/category/{categorySlug}` | Publication category |
+| `/{brand}/tag/{tagSlug}` | Tag listing |
+| `/{brand}/search` | Publication search |
+| `/author/{authorSlug}` | Author profile |
+| `/studio` | Editorial studio and dashboard |
+| `/studio/stories/new` | Create a story |
+| `/studio/stories/{id}/edit` | Edit a story |
+| `/studio/stories/{id}/versions` | Story version history |
+| `/studio/stories/{id}/preview` | Authenticated private preview |
+| `/studio/contributors` | Contributor management |
+| `/studio/taxonomy` | Sections and tags |
+| `/studio/media` | Media library |
+| `/studio/design-system` | Design-system reference |
+
+### API surface
+
+- `GET/POST /api/graphql` — reader-facing GraphQL endpoint.
+- `/api/auth/login` and `/api/auth/logout` — studio authentication.
+- `/api/cms/articles` and `/api/cms/articles/{id}` — story operations.
+- `/api/cms/articles/{id}/publish` and `/versions` — publishing and version history.
+- `/api/cms/media` — media upload and listing.
+- `/api/cms/contributors` — contributor operations.
+- `/api/cms/taxonomy` — publication sections and shared tags.
+- `/api/assistant` and `/api/assistant/stream` — editorial-assistant operations.
+- `/api/health` and `/api/health/live` — readiness and liveness.
+
+## Run locally
+
+### Requirements
+
+- Node.js **22.x** (the Render service is pinned to 22.23.5).
 - npm, included with Node.js.
 - Git, if cloning the repository.
-PostgreSQL and Redis are not required for the default file-backed demo. Docker is required only if you want to run the complete multi-service setup described below.
-Start the web application
-From the repository root, create your local environment file:
 
-macOS / Linux
+PostgreSQL and Redis are not required for the default local JSON demo. Docker is only required for the optional multi-service setup.
+
+### Start the web application
+
+Clone the repository and create a local environment file:
+
+```bash
+git clone https://github.com/sharanyasharma8/edition-editorial-platform.git
+cd edition-editorial-platform
 cp .env.example .env.local
-Windows PowerShell
+```
+
+On Windows PowerShell, use:
+
+```powershell
 Copy-Item .env.example .env.local
+```
+
+Edit `.env.local` before starting the app:
+
+- Set `SESSION_SECRET` to a long, random value.
+- Set `ENABLE_DEMO_AUTH=true` to enable local demo logins.
+- Keep `EDITION_USE_DB=false` for the local JSON demo.
+- Keep `AI_PROVIDER=demo` for deterministic AI suggestions.
+
 Install dependencies and start the development server:
+
+```bash
 npm ci
 npm run dev
-On Windows PowerShell, use npm.cmd if PowerShell blocks the npm.ps1 script:
-npm.cmd ci
-npm.cmd run dev
-Open http://localhost:3000. The root route redirects to /edit.
+```
 
-The default .env.example selects the local JSON repository (EDITION_USE_DB=false) and deterministic AI mode (AI_PROVIDER=demo). Replace the placeholder SESSION_SECRET with a long random value before using the application beyond a local demonstration. Do not commit .env.local or other secret-bearing environment files.
-Demo CMS accounts
-The local demo login uses environment-configurable accounts. The defaults in .env.example are:
-Role	Email	Password
-Editor	editor@edition.studio	edition-demo-pass
-Author	author@edition.studio	author-demo-pass
+Open [http://localhost:3000](http://localhost:3000). The root route redirects to `/edit`.
 
+### Local demo accounts
 
-These are demonstration credentials only. Change them before exposing any environment outside your own machine. In database mode, prisma/seed.ts creates the accounts with scrypt password hashes using the configured environment values. A production deployment would also need a reviewed credential bootstrap and rotation process.
-Run PostgreSQL, Redis, the AI service and the web app with Docker Compose
-The Compose configuration starts PostgreSQL, Redis, the FastAPI assistant and the Next.js web application. The web container uses PostgreSQL and Redis and runs Prisma migrations and the seed command at startup. The AI service is internal to the Compose network and is not published as a host port.
+The example environment file contains these local-only defaults:
 
-Create the Compose environment file:
+| Role | Email | Example password |
+|---|---|---|
+| Editor | `editor@edition.studio` | `edition-demo-pass` |
+| Author | `author@edition.studio` | `author-demo-pass` |
 
-macOS / Linux
+You can replace the email addresses and passwords with `DEMO_EDITOR_EMAIL`, `DEMO_EDITOR_PASSWORD`, `DEMO_AUTHOR_EMAIL`, and `DEMO_AUTHOR_PASSWORD`. Do not use the example passwords on a public deployment. Render asks for separate private editor and author passwords through Blueprint configuration; they are not stored in this README.
+
+### Optional: run the full Docker Compose stack
+
+The Compose configuration starts PostgreSQL, Redis, the FastAPI assistant, and the Next.js application. Create a Compose environment file:
+
+```bash
 cp .env.example .env
-Windows PowerShell
-Copy-Item .env.example .env
-Set strong, unique values for SESSION_SECRET and AI_SERVICE_TOKEN in .env, then run:
+```
+
+Set strong, unique values for `SESSION_SECRET` and `AI_SERVICE_TOKEN`, then run:
+
+```bash
 docker compose up --build --wait
-Open http://localhost:3000. To stop the services:
+```
+
+Open [http://localhost:3000](http://localhost:3000). Stop the services with:
+
+```bash
 docker compose down
-To remove the local database, cache and upload volumes as well, use docker compose down --volumes. This permanently deletes the data stored in those local Compose volumes.
-Use PostgreSQL without Docker Compose
-For a manually managed PostgreSQL instance, configure EDITION_USE_DB=true and set DATABASE_URL in .env.local. Ensure the database is running, then execute:
+```
+
+To also delete the local database, cache, and upload volumes, run `docker compose down --volumes`. This permanently deletes data stored in those local Compose volumes.
+
+### Optional: use a separately managed PostgreSQL database
+
+Set `EDITION_USE_DB=true` and configure `DATABASE_URL` in `.env.local`. Then run:
+
+```bash
 npx prisma generate
 npx prisma migrate deploy
 npm run db:seed
-Redis can be configured separately through REDIS_URL. It is optional for the local demo; production rate limiting requires a healthy Redis deployment and is designed to fail closed when Redis is unavailable.
-Run the FastAPI service independently
-The web application can use its deterministic demo behaviour without a separately started AI service. To run the FastAPI service as a separate process:
+```
+
+Redis can be configured separately through `REDIS_URL`. It is optional for the local demo.
+
+### Optional: run the FastAPI service independently
+
+The Next.js application can use deterministic demo behaviour without a separate AI process. To start the Python service:
+
+```bash
 cd services/ai
 python -m venv .venv
-Activate the virtual environment, then install and run the service:
+# Activate the virtual environment, then:
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8001
-Health endpoint: http://localhost:8001/v1/health.
+```
 
-The service uses AI_PROVIDER=demo by default and returns deterministic, clearly labelled suggestions. The optional OpenAI provider requires OPENAI_API_KEY, AI_EXTERNAL_PROCESSING_ENABLED=true and explicit per-request editor consent before draft text is sent to the external provider. Keep external processing disabled until privacy, data-processing and retention requirements have been reviewed. AI suggestions require human review; the assistant does not publish stories.
-Product areas and routes
-Reader experience
-- /edit and /form — brand homepages.
-- /{brand}/{articleSlug} — long-form article.
-- /{brand}/category/{categorySlug} — category listing.
-- /{brand}/tag/{tagSlug} — tag listing.
-- /{brand}/search — publication search.
-- /author/{authorSlug} — author profile.
-Publication identity is configuration-driven in src/lib/brands.ts; the two brands share the application rather than running as separate projects.
-Studio / CMS
-- /studio — studio entry and editorial dashboard/login.
-- /studio/stories/new — create a story.
-- /studio/stories/{id}/edit — edit a story.
-- /studio/stories/{id}/versions — view story versions.
-- /studio/stories/{id}/preview — authenticated, private story preview (noindex).
-- /studio/contributors — contributor profile management.
-- /studio/taxonomy — publication sections and shared tags.
-- /studio/media — media library.
-- /studio/design-system — shared design-system reference.
-API surface
-- GET / POST /api/graphql — reader-facing GraphQL endpoint; article queries expose published content.
-- /api/auth/login and /api/auth/logout — studio authentication.
-- /api/cms/articles and /api/cms/articles/{id} — story operations.
-- /api/cms/articles/{id}/publish — publishing operation.
-- /api/cms/articles/{id}/versions — story version history.
-- /api/cms/media — media upload and listing.
-- GET /api/cms/contributors and PATCH /api/cms/contributors/{slug} — contributor operations.
-- POST /api/cms/taxonomy — publication-scoped section rename or shared-tag rename.
-- /api/assistant and /api/assistant/stream — web-to-AI-service operations.
-- /api/health and /api/health/live — readiness and liveness checks.
-Editorial workflow and content handling
-- New stories require an approved hero-image URL, meaningful alt text and image credit.
-- The media library supports JPEG, PNG and WebP uploads. Database-backed media records retain metadata such as original filename, MIME type, file size and uploader, alongside the asset URL, alt text and credit.
-- The editor supports up to 12 gallery assets. Each image requires its own URL, alt text and credit; galleries are stored with the story and appear in private previews and published articles.
-- Long-form copy uses a small text-based block format: separate paragraphs with a blank line, prefix a section heading with ## , or prefix a pull quote with > . Add  — Attribution at the end of a quote block when appropriate. The renderer outputs text nodes rather than arbitrary HTML.
-- Saving a published story as draft or review requires confirmation because the change removes it from the public publication experience.
-- When an editor changes taxonomy or contributor information, the relevant CMS route enforces the operation server-side; permissions are not based only on whether a control is visible in the UI.
-Quality checks
-Install dependencies first. From the repository root, run:
+The health endpoint is [http://localhost:8001/v1/health](http://localhost:8001/v1/health). The service defaults to deterministic demo mode. The optional OpenAI provider requires `OPENAI_API_KEY`, `AI_EXTERNAL_PROCESSING_ENABLED=true`, and per-request editor consent before unpublished draft text is sent to an external provider.
+
+## Deploy on Render Free
+
+The repository-root [`render.yaml`](./render.yaml) is a Render Blueprint. It defines one free web service:
+
+| Setting | Configuration |
+|---|---|
+| Service | `edition-editorial-platform` |
+| Runtime | Node.js 22.23.5 |
+| Region | Singapore |
+| Plan | Free |
+| Health check | `/api/health` |
+| Content mode | Local JSON demo repository |
+| AI mode | Deterministic in-app demo |
+| Additional services | None |
+
+To create another deployment:
+
+1. Open the [Render Dashboard](https://dashboard.render.com/).
+2. Select **New → Blueprint** and connect this GitHub repository.
+3. Select the branch containing `render.yaml` (currently `deploy/edition-production-readiness`).
+4. Review the Blueprint. It should create exactly one Singapore-region Free web service—no database, Key Value store, worker, cron job, or persistent disk.
+5. Supply unique, long `DEMO_EDITOR_PASSWORD` and `DEMO_AUTHOR_PASSWORD` values when prompted. Keep them private. Render generates `SESSION_SECRET`.
+6. Apply the Blueprint and follow the build/deploy logs in the Render dashboard.
+7. When the service shows **Live**, open its `onrender.com` URL and check `/api/health`. The health endpoint should return HTTP 200 and identify the `render-free-demo` profile.
+
+The Blueprint builds Next.js in standalone mode, copies the static and public assets into the runtime output, then starts the standalone server. Render's generated public URL is mapped to `NEXT_PUBLIC_SITE_URL`.
+
+For a detailed runbook, see [docs/RENDER_DEPLOYMENT.md](./docs/RENDER_DEPLOYMENT.md).
+
+### Render Free limitations
+
+Render Free is intended for hobby projects, previews, and experimentation—not production applications. This project deliberately accepts the following limitations:
+
+- Free web services spin down after **15 minutes without inbound traffic**. The next request wakes the service, typically in about a minute.
+- Render includes **750 Free instance hours per workspace per calendar month**. Other Free services in the same workspace use the same allowance.
+- The filesystem is ephemeral. Local CMS edits, article versions, uploaded media, and media manifests can be lost when the service spins down, restarts, or redeploys.
+- Free Render Postgres expires after 30 days; this Blueprint does not create a database.
+- There is no persistent disk, Redis, background worker, or scheduled-publishing process in this profile. Scheduled stories will not publish automatically.
+- Render can restart Free services at any time. Do not use the demo for real customer accounts or important editorial data.
+
+See [Render's official Free instance documentation](https://render.com/docs/free) for current limits. Plan details can change.
+
+## Quality checks
+
+Install dependencies, then run the applicable checks from the repository root:
+
+```bash
 npm run typecheck
 npm run lint
 npm test
 npm run build
 npm run build-storybook
-For browser tests, install the Playwright browser and ensure the test environment's PostgreSQL/Redis services and environment variables are configured:
+```
+
+For browser tests, install Chromium and configure the test database/services as required by the CI workflow:
+
+```bash
 npx playwright install chromium
 npm run test:e2e
-To start Storybook interactively:
-npm run storybook
-For the Python service, from services/ai with its virtual environment activated:
+```
+
+For the Python service, from `services/ai` with its virtual environment activated:
+
+```bash
 pytest -q
 python evaluate.py
-The project also includes a Lighthouse CI configuration and GitHub Actions workflows. Their presence is not evidence that a check has passed; results must be reviewed from the corresponding run and artifacts.
-Verification snapshot
-The following results are recorded in [`docs/QA_STATUS.md`](./docs/QA_STATUS.md) for the 11 November 2026 workspace snapshot:
-- TypeScript typecheck and ESLint passed.
-- Unit tests passed: 16/16.
-- Playwright E2E tests passed: 9/9 in the recorded isolated PostgreSQL/Redis test environment.
-- Next.js production build passed.
-- FastAPI tests passed: 14/14.
-- Deterministic AI contract evaluation passed: 15/15. This verifies response/contract conditions, not editorial quality or factual accuracy.
-- Storybook production build completed with warnings.
-The following have not been verified as complete: Docker Compose smoke test, Lighthouse measurements, WCAG/accessibility audit, responsive visual review, production infrastructure validation and an AWS deployment. No Lighthouse score, Core Web Vitals result, WCAG conformance level or live production URL is claimed.
+```
 
-See [`docs/QA_STATUS.md`](./docs/QA_STATUS.md) for evidence, reproduction notes and limitations. See [`docs/REVIEW_GUIDE.md`](./docs/REVIEW_GUIDE.md) for the expected review process and [the pull request template](./.github/PULL_REQUEST_TEMPLATE.md) for proposed changes.
-Development roadmap
-EDITION is an evolving prototype. The next milestones are intended to move it closer to a production-oriented editorial platform. These are planned improvements, not features or validations claimed as complete.
-Engineering and infrastructure
-- CI reliability: Re-run the updated GitHub Actions workflow and resolve any remaining build, test or environment-specific failures.
-- Infrastructure as Code: Add and review a real Terraform configuration before reintroducing Terraform formatting, initialization and validation to CI.
-- Cloud deployment: Design and validate a deployment using managed PostgreSQL, Redis, object storage, secrets management, HTTPS and appropriate network boundaries. No AWS resources or live deployment are included in this snapshot.
-- Resilience and observability: Expand structured logging, service-level monitoring, alerting, failure-recovery tests and operational runbooks.
-- Authentication lifecycle: Add a reviewed invitation/onboarding flow, password reset, MFA, credential rotation and administrative account lifecycle.
-Performance, accessibility and responsive quality
-- Performance measurement: Run repeatable Lighthouse audits and establish baselines for LCP, INP and CLS before setting optimization targets.
-- Accessibility: Conduct automated and manual accessibility reviews, including keyboard-only use, focus management, contrast, screen-reader behaviour, zoom and reduced-motion preferences. Target WCAG 2.2 AA as a goal; no conformance claim is made yet.
-- Responsive validation: Review and test key reader and studio journeys across mobile, tablet and desktop viewports.
-- Visual regression: Add repeatable visual checks for publication pages and shared components where they provide useful coverage.
-AI quality and editorial trust
-- AI evaluation: Expand evaluation beyond response contracts to include relevance, factual fidelity, source attribution, brand voice, alt-text grounding and fairness, with documented human review.
-- Retrieval quality: Evaluate retrieval against a larger, approved editorial corpus and measure whether returned sources are genuinely relevant.
-- Privacy controls: Complete a data-processing and privacy review before enabling external model processing for unpublished editorial material.
-Content and release readiness
-- Content rights: Review and replace demo content and remote image assets as needed; verify image licences, permissions, credits and attribution before public use.
-- Release process: Document repeatable staging/production releases, database migration handling, backup/restore procedures and rollback steps.
-Known limitations and important notes
-- With EDITION_USE_DB unset or set to false, the application uses a local JSON content store. This is suitable for a local demonstration, not durable multi-instance production persistence.
-- PostgreSQL is the intended durable data store. Redis is optional for local development, but production rate limiting requires Redis; production configuration should be tested with the real service topology.
-- The local demo login uses environment-configurable credentials. Database mode uses persisted scrypt password hashes. Self-service password reset, MFA, invitation lifecycle and full operational credential-management processes are not implemented.
-- Search and taxonomy vocabulary are derived from available editorial content. Editors can update contributor profiles and rename existing sections/tags; contributor account creation/deletion and creation/deletion of empty taxonomy terms are outside the current implementation.
-- The default AI mode is deterministic demo output, not a live LLM. OpenAI generation and embedding calls are optional and gated by server configuration and per-request editor consent.
-- The AI retrieval corpus is intentionally small. Automated contract checks do not establish editorial quality, factual accuracy or suitability for publication.
-- The repository includes an S3 media adapter, but it does not include a deployable Terraform stack or provisioned AWS infrastructure. Cloud deployment remains planned.
-- Demo articles reference remote Unsplash images. Verify licences, usage permissions and credits, and replace demo assets before a public launch.
-- The project is a portfolio prototype. Complete security, privacy, accessibility, performance, operational and content-rights reviews before any production use.
-Documentation
+Useful development commands:
+
+- `npm run storybook` — start Storybook.
+- `npm run test:watch` — run Vitest in watch mode.
+- `npm run test:coverage` — run unit tests with coverage.
+- `npm run db:seed` — seed the configured database.
+
+### Latest recorded CI verification
+
+GitHub Actions run [#46654733256](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46654733256) passed **all seven jobs** on commit `254396c13e7567838851f897bbdba09654bcb9e4`:
+
+1. Web quality, unit tests, and Next.js production build.
+2. FastAPI contract tests and deterministic AI evaluation.
+3. Storybook production build.
+4. Docker Compose integration smoke test.
+5. Render Blueprint and Free-service boundary validation.
+6. PostgreSQL-backed Playwright browser tests.
+7. Lighthouse lab measurements.
+
+This CI run verifies the repository's automated checks; it does not verify the availability, runtime behaviour, or persistence of a particular Render deployment. After deployment, complete the smoke checks in [the QA status log](./docs/QA_STATUS.md).
+
+## Editorial content and data notes
+
+- New stories require an approved hero-image URL, meaningful alt text, and image credit.
+- The media library accepts JPEG, PNG, and WebP images. Galleries support up to 12 assets, each with its own alt text and credit.
+- Long-form copy uses a text-based block format: separate paragraphs with a blank line, prefix section headings with `## `, and prefix pull quotes with `>`.
+- The renderer outputs text nodes rather than arbitrary HTML.
+- Changing a published story to draft or review removes it from the public publication experience and requires confirmation.
+- CMS operations enforce permissions on the server; hiding a control in the UI is not the authorization boundary.
+- Demo articles reference remote Unsplash images. Review licensing, permissions, and credits before public use.
+
+## Known limitations and security considerations
+
+- The Render Free profile uses local JSON storage and an ephemeral filesystem. CMS edits, revisions, and uploads are not durable.
+- PostgreSQL via Prisma is the intended durable data option; it is not provisioned by the Free Blueprint.
+- Redis is optional locally. The Render Free profile does not deploy it, so rate limiting is process-local in this demo and resets when the service restarts.
+- Scheduled publishing does not run in the Free profile because no worker or cron service is deployed.
+- The default AI provider is deterministic demo output, not a live LLM. Automated contract checks do not establish factual accuracy or editorial quality.
+- External AI processing is disabled by default. Review privacy, data-processing, and retention requirements before enabling an external provider for unpublished editorial content.
+- The current account lifecycle does not include a complete invitation, password-reset, MFA, and administrative recovery workflow.
+- This is a portfolio prototype. Complete security, privacy, accessibility, responsive, operational, and content-rights reviews before any production use.
+
+## Documentation
+
 - [Architecture](./docs/ARCHITECTURE.md)
 - [QA status and verification evidence](./docs/QA_STATUS.md)
-- [AWS deployment roadmap](./docs/AWS_DEPLOYMENT.md)
+- [Render Free deployment runbook](./docs/RENDER_DEPLOYMENT.md)
+- [Render Blueprint](./render.yaml)
 - [Security notes](./docs/SECURITY.md)
 - [Performance notes](./docs/PERFORMANCE.md)
 - [Content rights](./docs/CONTENT_RIGHTS.md)
+- [AI governance case study](./docs/AI_GOVERNANCE_CASE_STUDY.md)
 - [AI service documentation](./services/ai/README.md)
 - [AI evaluation protocol](./services/ai/EVALUATION_PROTOCOL.md)

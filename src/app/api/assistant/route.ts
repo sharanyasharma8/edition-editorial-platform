@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { consumeRateLimit } from "@/lib/cache";
 import { isSameOriginRequest } from "@/lib/request-security";
+import { getExternalProcessingDenial } from "@/lib/ai-processing-policy";
 
 const schema = z.object({
   title: z.string().trim().min(3).max(180),
@@ -30,12 +31,13 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "A valid headline and publication are required.", details: parsed.error.flatten() }, { status: 400 });
   const provider = (process.env.AI_PROVIDER || "demo").toLowerCase();
-  const externalEnabled = process.env.AI_EXTERNAL_PROCESSING_ENABLED === "true";
-  if (provider === "openai" && !externalEnabled) {
-    return NextResponse.json({ error: "External AI processing is disabled by server policy. No draft text was sent to a provider." }, { status: 503 });
-  }
-  if (provider === "openai" && !parsed.data.allowExternalProcessing) {
-    return NextResponse.json({ error: "Confirm that this draft is approved for external AI processing before continuing." }, { status: 400 });
+  if (provider === "openai") {
+    const denial = getExternalProcessingDenial(
+      session.role,
+      process.env.AI_EXTERNAL_PROCESSING_ENABLED === "true",
+      parsed.data.allowExternalProcessing,
+    );
+    if (denial) return NextResponse.json({ error: denial.message }, { status: denial.status });
   }
   const remote = process.env.AI_SERVICE_URL;
   if (provider === "openai" && !remote) {

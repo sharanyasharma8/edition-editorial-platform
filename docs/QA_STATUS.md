@@ -1,81 +1,95 @@
 # EDITION QA status
 
-**Snapshot date:** 11 November 2026
-**Purpose:** evidence log for this source snapshot; this is not a production release certification.
+**Snapshot date:** 1 December 2026  
+**Release branch:** `deploy/edition-production-readiness`  
+**Pull request:** [#3 — Prepare EDITION for Render Free](https://github.com/sharanyasharma8/edition-editorial-platform/pull/3)
 
-## Verified in this workspace
+## Render deployment profile
 
-| Check | Result | Evidence and limits |
+The release branch targets one Render Free web service in Singapore. The root `render.yaml` creates no database, Redis-compatible Key Value store, AI sidecar, worker, cron job, or persistent disk. The app uses local JSON demo storage and deterministic AI responses.
+
+The current CI workflow validates the Blueprint and retains the existing app, browser, Compose, Storybook, Lighthouse, and AI checks. Check the PR's latest GitHub Actions run for the exact commit-level status; the earlier pre-Render baseline below is historical evidence, not proof that the new deployment branch has passed.
+
+## Historical verified baseline
+
+GitHub Actions run [#46646464750](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46646464750) passed all seven jobs on commit `706e3dc8a6bf318955a81677d4f7aa5a3ce3f1e8`, before the Render-specific deployment changes:
+
+| Check | Historical result | Evidence |
 |---|---|---|
-| npm dependency install | **PASS** | `package-lock.json` is present and dependencies are installed. Use `npm ci` for a clean reproducible install. |
-| Prisma validation/client generation | **PASS** | `prisma validate` and `prisma generate` passed with a local `DATABASE_URL`. |
-| Full TypeScript typecheck | **PASS** | `tsc --noEmit` passed after Prisma client generation. |
-| ESLint | **PASS** | `eslint .` completed with no reported errors. |
-| Vitest / React Testing Library | **PASS — 16/16** | 7 unit test files passed. |
-| Next.js production build | **PASS** | `next build` compiled, checked types, generated 19 static pages and completed build traces. |
-| Playwright E2E | **PASS — 9/9** | Production app tested against isolated PostgreSQL and Redis. Includes publication identities/search, studio auth/roles, preview, GraphQL, taxonomy rename, media upload/list/serve, and scheduled publishing. |
-| Storybook production build | **PASS WITH WARNINGS** | Storybook output generated. Warnings include a large bundle, sourcemap/directive notices, and a missing optional MDX glob. |
-| FastAPI service tests | **PASS — 14/14** | `cd services/ai && pytest -q`; includes service contracts and external-processing privacy/consent tests. |
-| Deterministic AI contract evaluation | **PASS — 15/15** | `cd services/ai && python evaluate.py`; three scenarios × five contract checks. This is not a factuality, writing-quality or editorial approval score. |
-| Python compilation | **PASS** | `python -m compileall -q app tests evaluate.py` from `services/ai`. |
-| FastAPI process integration | **PASS** | A local Uvicorn process returned 200 for health, 401 for an unauthenticated protected request, and labelled demo output for authenticated package and stream requests. This did not exercise an external LLM provider. |
-| TypeScript/TSX syntax parsing | **PASS — 84 files, 0 syntax diagnostics** | Global TypeScript `transpileModule` syntax pass across `src`, `tests`, `services`, `prisma` and `.storybook`. This checks syntax, not types or module resolution. |
-| Dependency-free TypeScript helper assertions | **PASS — 42 assertions** | Compiled and executed editorial block parsing, image URL allow-list/path safety, GraphQL pagination/search bounds and publication configuration helpers, including generated media URL strictness and traversal/host-spoof rejection. This is not the Vitest suite. |
-| YAML / JSON configuration parsing | **PASS** | PyYAML parsed both GitHub Actions workflows and `docker-compose.yml`; Python JSON parsing validated `package.json`, `tsconfig.json`, `.lighthouserc.json` and `.prettierrc.json`. This is not GitHub Actions, Docker or Lighthouse execution. |
-| Whitespace / patch validation | **PASS** | `git diff --check` passed before the final documentation edits. |
+| Web quality and production build | **PASS** | Prisma generation/validation, TypeScript, ESLint, unit tests/coverage and Next.js production build passed. |
+| AI service contract and evaluation | **PASS** | FastAPI contract tests and deterministic evaluation passed; this is not a live-provider quality or factuality certification. |
+| Storybook production build | **PASS** | Production Storybook build completed. |
+| Docker Compose integration smoke | **PASS** | Compose services started; readiness, seeded editor login and published-only GraphQL checks passed. |
+| Terraform format and validation | **PASS — removed from this deployment target** | The former AWS Terraform stack was validated on the historical baseline, then removed from the Render-target branch. |
+| Browser E2E against PostgreSQL | **PASS — 9/9** | PostgreSQL migrations/seeding, repeat-seed password preservation, and all nine Playwright tests passed. |
+| Lighthouse lab measurements | **PASS** | Twelve desktop samples across four reader routes: Performance 98–100, Accessibility 98–100, Best Practices 100 and SEO 100. |
 
-## Not run, blocked or not independently verified
+Lighthouse artifact: [JSON and HTML reports](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46646464750/artifacts/15488466388). These are desktop lab measurements, not field Core Web Vitals or formal WCAG 2.2 AA certification.
 
-| Check | Status | Reason / next action |
-|---|---|---|
-| Docker image / Docker Compose smoke test | **NOT RUN** | Docker is available, but the complete Compose stack smoke test has not been run. |
-| Redis failure/recovery behavior | **NOT RUN** | E2E passed with a healthy isolated Redis instance; outage and recovery behavior remains untested. |
-| Terraform format / init / validate / plan | **NOT RUN** | No Terraform CLI validation or plan was run. |
-| Lighthouse lab audit | **NOT RUN** | Requires successful production build and browser. Four audit URLs target the two publication homepages and one seeded article per brand. No score, LCP, CLS or INP measurement is claimed. |
-| WCAG 2.2 AA audit | **NOT RUN** | Automated and manual keyboard, screen-reader, contrast, focus, zoom and reduced-motion review remain. |
-| Responsive visual review | **NOT RUN** | Desktop, tablet, and mobile screenshots/layouts have not been formally reviewed. |
-| AWS deployment / live demo | **NOT RUN** | Requires a real AWS account, configured GitHub OIDC role/environment, state bucket, VPC/subnets, domain/site URL, certificate and cost approval. No cloud resources or public URL exist. |
+## Render-specific implementation checks
 
-## CI configured (not yet executed here)
+- `render.yaml` defines exactly one `type: web`, Node runtime service, Free plan, Singapore region, and `/api/health` health check.
+- The build command runs the production Next.js build and copies `.next/static` and `public` into the standalone server output.
+- The start command runs the standalone Next.js server; no Docker image or AWS infrastructure is required.
+- Render supplies the public URL through `RENDER_EXTERNAL_URL`, which is mapped to `NEXT_PUBLIC_SITE_URL`.
+- Render generates `SESSION_SECRET`; editor and author demo passwords are supplied privately through Blueprint sync prompts.
+- Production authentication no longer falls back to repository example passwords when demo credentials are missing.
+- `RENDER_FREE_DEMO=true` lets the health endpoint report the intentionally absent database, Redis, and FastAPI sidecar as skipped dependencies. A configured dependency that fails still fails readiness.
+- The AI UI remains in deterministic demo mode and makes no external AI calls.
 
-`.github/workflows/ci.yml` defines jobs for:
+## Deployment status
 
-- Node install, Prisma client generation, typecheck, ESLint, Vitest and Next production build.
-- FastAPI tests and deterministic AI contract evaluation.
-- Playwright E2E using a PostgreSQL service, migrations and seed data.
-- Docker Compose integration smoke: service readiness, demo editor login and published-only GraphQL behavior.
-- Storybook production build.
-- Lighthouse lab reports for both brands and seeded articles.
-- Terraform initialization and validation.
+**Deployed and owner-verified on Render Free.** Public URL: [https://edition-editorial-platform.onrender.com](https://edition-editorial-platform.onrender.com).
 
-The workflow definitions parse as YAML locally, but no GitHub-hosted job has run in this workspace. Treat the first CI run as a verification milestone; fix rather than skip any failing job.
+Evidence supplied by the project owner on 1 December 2026:
+
+- The Render dashboard showed the service as **Live**, with the deployment at commit `254396c` (the CI-verified code commit below).
+- Opening `/api/health` in the browser returned JSON with `"status":"ok"`, `"service":"edition-web"`, and `"profile":"render-free-demo"`.
+- The response listed `"web":true` in `checks` and included `database`, `redis`, and `ai-service` in `skippedDependencies`. The skipped list is the important qualification: those optional services are intentionally not deployed by the Free Blueprint; the aggregate true flags must not be read as proof that PostgreSQL, Redis, or the AI sidecar are running.
+
+This verifies that Render reports the web service Live and the app's health endpoint responds. The homepage/article experience, sign-in, role permissions, CMS writes, media uploads, and AI helper still need manual browser smoke tests. The assistant's web retrieval could not independently fetch the Render hostname, so the health verification in this log is grounded in the owner's screenshots rather than a separate remote probe.
+
+Follow [the Render deployment runbook](./RENDER_DEPLOYMENT.md) for the expected one-service Free configuration and remaining smoke tests. Do not add a Free Postgres database for long-term data because Render Free Postgres expires after 30 days.
+
+## Known limitations of the Render Free profile
+
+- Free web services sleep after 15 minutes without inbound traffic and take about a minute to wake.
+- Render provides 750 Free instance hours per workspace each calendar month. This Blueprint creates one web service.
+- The service has an ephemeral filesystem. Local JSON CMS edits, article versions, media uploads and manifests can disappear after spin-down, restart or redeploy.
+- No durable PostgreSQL, Redis, persistent disk, worker, or scheduled-publishing job is deployed. Scheduled stories do not publish automatically.
+- Rate limiting is process-local in this single-instance demo and resets when the service restarts.
+- This profile is suitable for a portfolio preview, not production editorial data or customer accounts.
+
+## Remaining checks after Render deployment
+
+1. Confirm the Blueprint creates only the single Free web service in Singapore and that no billable resource was added.
+2. Verify `/api/health` returns HTTP 200 and identifies `render-free-demo`.
+3. Verify THE EDIT and FORM routes, article pages, static assets, metadata and responsive layout.
+4. Test Studio login with the private demo credentials, author/editor role boundaries, same-origin mutations and logout.
+5. Test the deterministic AI helper and media upload flow, remembering that file and CMS writes are temporary.
+6. Leave the service idle for longer than 15 minutes and confirm it wakes successfully. Treat any local file changes as disposable.
+7. Complete manual keyboard, focus, screen-reader, zoom/reflow, security/privacy, and content-rights reviews before sharing the demo publicly.
 
 ## Reproduction commands
 
 ```bash
-# From repository root
 npm ci
 npx prisma generate
 npx prisma validate
 npm run typecheck
 npm run lint
-npm test
+npm run test:coverage
 npm run build
 npm run build-storybook
 npx playwright install --with-deps chromium
 npm run test:e2e
 npm run lighthouse
 
-# Docker-capable environment (use an override if local ports 3000/5432/6379 are occupied)
-cp .env.example .env
-# Set fresh random SESSION_SECRET and AI_SERVICE_TOKEN values before starting.
-docker compose config --quiet
-docker compose up --build --wait
+# Render Blueprint syntax and free-service boundary
+ruby -ryaml -e 'config = YAML.safe_load_file("render.yaml"); puts config.fetch("services").length'
 
-# Python AI service
+# FastAPI service contract/evaluation checks (optional local service)
 cd services/ai
 pytest -q
 python evaluate.py
 ```
-
-Before public use, replace demo editorial copy/images and verify image licences/credits; configure production authentication lifecycle, rotate secrets, review the AI privacy policy, and complete a security/accessibility/performance review. The LCP ≤2.5 s, INP ≤200 ms and CLS ≤0.1 values are targets, not measured outcomes.
