@@ -4,7 +4,7 @@ This directory contains the Terraform stack used by the manual GitHub Actions de
 
 ## What it creates
 
-- Public Application Load Balancer with HTTP-to-HTTPS redirect and an ACM certificate on 443.
+- Public Application Load Balancer with HTTP-to-HTTPS redirect, ACM certificate on 443, AWS managed WAF protections and IP-based rate limiting.
 - Private ECS Fargate service running Next.js and the FastAPI AI sidecar in one task.
 - A separate ECS release task definition for database migrations and idempotent seed.
 - EventBridge scheduled ECS task that invokes the protected scheduled-publishing endpoint every five minutes.
