@@ -1,0 +1,17 @@
+environment      = "staging"
+aws_region       = "ap-south-1"
+vpc_id           = "vpc-REPLACE_ME"
+public_subnet_ids  = ["subnet-PUBLIC_A", "subnet-PUBLIC_B"]
+private_subnet_ids = ["subnet-PRIVATE_A", "subnet-PRIVATE_B"]
+domain_name      = "edition.example.com"
+certificate_arn  = "arn:aws:acm:ap-south-1:123456789012:certificate/REPLACE_ME"
+
+# Add route53_zone_id only when the domain is hosted in Route 53.
+# route53_zone_id = "Z123456789EXAMPLE"
+
+# Do not enable provider-backed AI until approved.
+ai_provider                     = "demo"
+ai_external_processing_enabled  = false
+
+# The deploy workflow passes the GitHub commit SHA as both image tags.
+# Bootstrap apply temporarily sets desired_count = 0.
