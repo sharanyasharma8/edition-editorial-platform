@@ -3,6 +3,8 @@ import { test, expect } from "@playwright/test";
 test("THE EDIT and FORM expose distinct publication identities", async ({ page }) => {
   await page.goto("/edit");
   await expect(page.locator(".wordmark-edit")).toContainText("EDIT");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /.{30,}/);
+  await expect.poll(() => page.locator(".site-header").evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgb(244, 240, 233)");
   await page.getByRole("link", { name: /FORM/ }).first().click();
   await expect(page.locator(".wordmark-form")).toContainText("FORM");
 });
