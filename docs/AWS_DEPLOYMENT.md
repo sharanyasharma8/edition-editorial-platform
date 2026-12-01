@@ -76,7 +76,7 @@ The workflow uses `aws-actions/configure-aws-credentials` with OIDC and temporar
 6. Only after staging validation, dispatch the same workflow for **production** and approve it through the protected GitHub Environment. Production targets two web tasks, Multi-AZ PostgreSQL and two Redis nodes.
 7. Confirm the SNS email subscription if alarm notifications were configured.
 
-The deployment summary records the commit, environment, URL and image tags. The workflow never prints initial password values.
+The deployment summary records the commit, environment, URL and image tags. The workflow never prints initial password values. The seed is repeatable and preserves existing account passwords so that normal releases cannot silently undo an operator's credential rotation.
 
 ## Initial CMS credentials and rotation
 
@@ -92,7 +92,7 @@ aws secretsmanager get-secret-value \
   --query SecretString --output text
 ```
 
-Deliver credentials privately. Do not paste them into GitHub logs, issues, PR comments or source control. The CMS currently has no self-service password-reset/MFA workflow. To rotate an initial DB-backed password, update its Secrets Manager secret, then run the protected deployment workflow again so the idempotent seed writes a new scrypt hash; verify sign-in and retire the old credential.
+Deliver credentials privately. Do not paste them into GitHub logs, issues, PR comments or source control. The seed uses these Secrets Manager values only when the corresponding account is first created; repeat deployments do not overwrite an existing password. The CMS currently has no self-service password-reset/MFA workflow. For a later password rotation, use a controlled database-admin procedure to write a new scrypt hash and update the corresponding secret at the same time; do not expect a routine deployment to reset an existing account. Verify sign-in and retire the old credential.
 
 ## Operational boundaries
 
