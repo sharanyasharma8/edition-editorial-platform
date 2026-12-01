@@ -165,6 +165,13 @@ resource "aws_secretsmanager_secret_version" "openai_api_key" {
   count         = lower(var.ai_provider) == "openai" ? 1 : 0
   secret_id     = aws_secretsmanager_secret.openai_api_key[0].id
   secret_string = var.openai_api_key
+
+  lifecycle {
+    precondition {
+      condition     = var.openai_api_key != null && trimspace(var.openai_api_key) != ""
+      error_message = "Set the protected OPENAI_API_KEY GitHub Environment secret when ai_provider is openai."
+    }
+  }
 }
 
 resource "aws_db_subnet_group" "postgres" {
@@ -341,7 +348,6 @@ resource "aws_ecr_lifecycle_policy" "web" {
       description  = "Retain the 20 most recent immutable release images."
       selection = {
         tagStatus   = "tagged"
-        tagPrefixList = []
         countType   = "imageCountMoreThan"
         countNumber = 20
       }
@@ -798,7 +804,7 @@ resource "aws_ecs_service" "web" {
   health_check_grace_period_seconds  = 180
   deployment_minimum_healthy_percent = 100
   deployment_maximum_percent         = 200
-  enable_execute_command             = var.environment == "staging"
+  enable_execute_command             = false
 
   deployment_circuit_breaker {
     enable   = true
@@ -926,6 +932,24 @@ resource "aws_cloudwatch_metric_alarm" "rds_cpu" {
   comparison_operator = "GreaterThanThreshold"
   dimensions = {
     DBInstanceIdentifier = aws_db_instance.postgres.identifier
+  }
+  alarm_actions = var.alarm_email == null ? [] : [aws_sns_topic.alerts[0].arn]
+  tags          = local.tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "ecs_cpu" {
+  alarm_name          = "${local.prefix}-ecs-cpu"
+  alarm_description   = "ECS web service average CPU utilisation is above 80 percent."
+  namespace           = "AWS/ECS"
+  metric_name         = "CPUUtilization"
+  statistic           = "Average"
+  period              = 300
+  evaluation_periods  = 2
+  threshold           = 80
+  comparison_operator = "GreaterThanThreshold"
+  dimensions = {
+    ClusterName = aws_ecs_cluster.this.name
+    ServiceName = aws_ecs_service.web.name
   }
   alarm_actions = var.alarm_email == null ? [] : [aws_sns_topic.alerts[0].arn]
   tags          = local.tags
