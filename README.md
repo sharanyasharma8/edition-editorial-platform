@@ -3,7 +3,7 @@ EDITION is a work-in-progress portfolio prototype of a shared digital publishing
 - THE EDIT (/edit) — fashion, beauty, culture and lifestyle.
 - FORM (/form) — architecture, interiors, art and design.
 The project explores how multiple publications can share one application, editorial workspace, content model and design system while retaining distinct brand identities. It combines reader-facing editorial experiences with a role-aware CMS and an optional AI editorial-assistant service.
-Project status — 1 December 2026: EDITION has a functioning local prototype, CI, AWS Terraform infrastructure code and a manual OIDC-based deployment workflow. These changes have not provisioned AWS resources or deployed a public site. The release branch is undergoing CI verification; production readiness is not certified. See [the QA status log](./docs/QA_STATUS.md) and [AWS deployment runbook](./docs/AWS_DEPLOYMENT.md) for evidence and external prerequisites.
+Project status — 1 December 2026: EDITION has a functioning local prototype, AWS Terraform infrastructure code and a manual OIDC-based deployment workflow. The deployment-readiness PR passed all seven CI jobs on 1 December 2026, including the production build, PostgreSQL browser tests (9/9), Docker Compose, Lighthouse and Terraform validation. No AWS resources have been provisioned and no public deployment has been performed; account/network/domain/cost prerequisites and a staging validation are still required. See [the QA status log](./docs/QA_STATUS.md) and [AWS deployment runbook](./docs/AWS_DEPLOYMENT.md).
 
 At a glance
 Area	Current implementation
