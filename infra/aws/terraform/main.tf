@@ -27,7 +27,8 @@ locals {
     { name = "DATABASE_URL", valueFrom = aws_secretsmanager_secret.database_url.arn },
     { name = "REDIS_URL", valueFrom = aws_secretsmanager_secret.redis_url.arn },
     { name = "SESSION_SECRET", valueFrom = aws_secretsmanager_secret.session_secret.arn },
-    { name = "AI_SERVICE_TOKEN", valueFrom = aws_secretsmanager_secret.ai_service_token.arn }
+    { name = "AI_SERVICE_TOKEN", valueFrom = aws_secretsmanager_secret.ai_service_token.arn },
+    { name = "CRON_SECRET", valueFrom = aws_secretsmanager_secret.cron_secret.arn }
   ]
 
   release_environment = [
