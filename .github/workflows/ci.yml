@@ -125,6 +125,9 @@ jobs:
       - run: npx prisma validate
       - run: npx prisma migrate deploy
       - run: npm run db:seed
+      - name: Verify repeat seeding does not reset provisioned passwords
+        run: |
+          DEMO_EDITOR_PASSWORD=rotated-editor-password-for-seed-check DEMO_AUTHOR_PASSWORD=rotated-author-password-for-seed-check npm run db:seed
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
