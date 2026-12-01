@@ -16,12 +16,11 @@
       }
     },
     "assert": {
-      "preset": "lighthouse:recommended",
       "assertions": {
         "categories:performance": [
           "warn",
           {
-            "minScore": 0.75
+            "minScore": 0.8
           }
         ],
         "categories:accessibility": [
@@ -31,13 +30,13 @@
           }
         ],
         "categories:best-practices": [
-          "warn",
+          "error",
           {
-            "minScore": 0.85
+            "minScore": 0.9
           }
         ],
         "categories:seo": [
-          "warn",
+          "error",
           {
             "minScore": 0.9
           }
@@ -52,6 +51,36 @@
           "error",
           {
             "maxNumericValue": 0.1
+          }
+        ],
+        "color-contrast": [
+          "error",
+          {
+            "minScore": 0.9
+          }
+        ],
+        "meta-description": [
+          "error",
+          {
+            "minScore": 0.9
+          }
+        ],
+        "lcp-discovery-insight": [
+          "warn",
+          {
+            "minScore": 0.9
+          }
+        ],
+        "uses-responsive-images": [
+          "warn",
+          {
+            "maxLength": 0
+          }
+        ],
+        "bf-cache": [
+          "warn",
+          {
+            "minScore": 0.5
           }
         ]
       }
