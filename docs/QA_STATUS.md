@@ -39,11 +39,17 @@ Lighthouse artifact: [JSON and HTML reports](https://github.com/sharanyasharma8/
 
 ## Deployment status
 
-**The project owner reports that the Render Free service has been deployed.** Public URL: [https://edition-editorial-platform.onrender.com](https://edition-editorial-platform.onrender.com).
+**Deployed and owner-verified on Render Free.** Public URL: [https://edition-editorial-platform.onrender.com](https://edition-editorial-platform.onrender.com).
 
-The URL has been recorded from the project owner. An independent HTTP health check and post-deployment reader/CMS smoke test are still pending: the host could not be retrieved from the assistant's network environment, so no HTTP status or runtime behaviour is claimed here. In the Render dashboard, confirm the latest deploy is **Live**, then verify that `/api/health` returns HTTP 200 and identifies the `render-free-demo` profile.
+Evidence supplied by the project owner on 1 December 2026:
 
-Follow [the Render deployment runbook](./RENDER_DEPLOYMENT.md) for the expected one-service Free configuration and the post-deployment test list. Do not add a Free Postgres database for long-term data because Render Free Postgres expires after 30 days.
+- The Render dashboard showed the service as **Live**, with the deployment at commit `254396c` (the CI-verified code commit below).
+- Opening `/api/health` in the browser returned JSON with `"status":"ok"`, `"service":"edition-web"`, and `"profile":"render-free-demo"`.
+- The response listed `"web":true` in `checks` and included `database`, `redis`, and `ai-service` in `skippedDependencies`. The skipped list is the important qualification: those optional services are intentionally not deployed by the Free Blueprint; the aggregate true flags must not be read as proof that PostgreSQL, Redis, or the AI sidecar are running.
+
+This verifies that Render reports the web service Live and the app's health endpoint responds. The homepage/article experience, sign-in, role permissions, CMS writes, media uploads, and AI helper still need manual browser smoke tests. The assistant's web retrieval could not independently fetch the Render hostname, so the health verification in this log is grounded in the owner's screenshots rather than a separate remote probe.
+
+Follow [the Render deployment runbook](./RENDER_DEPLOYMENT.md) for the expected one-service Free configuration and remaining smoke tests. Do not add a Free Postgres database for long-term data because Render Free Postgres expires after 30 days.
 
 ## Known limitations of the Render Free profile
 
