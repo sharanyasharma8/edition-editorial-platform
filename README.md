@@ -7,9 +7,13 @@ EDITION is a portfolio project exploring how two distinct digital publications c
 
 Each publication has its own identity while sharing the same Next.js application and CMS. The project combines reader-facing editorial pages with role-aware content management and an optional AI editorial assistant.
 
+## Live demo
+
+**[Open EDITION on Render](https://edition-editorial-platform.onrender.com)** — public deployment URL supplied by the project owner.
+
 ## Project status
 
-EDITION is configured for a **Render Free portfolio demo**. The Render Blueprint deployment has been initiated by the project owner; the public service URL and a successful post-deployment smoke test have not yet been recorded here. Check the Render dashboard for the current deploy state, then verify the service health endpoint before sharing the site.
+EDITION is configured as a **Render Free portfolio demo**, and the project owner has deployed the service at the URL above. The URL is recorded here, but an independent HTTP health check and reader/CMS smoke test have not yet been confirmed. Check the Render dashboard for the current deploy state and follow the post-deployment checks in [the QA status log](./docs/QA_STATUS.md).
 
 This profile intentionally uses checked-in sample content, local JSON demo storage, and deterministic in-app AI responses. It does not provision a database, Redis, a separate AI service, a background worker, scheduled publishing, or persistent disk. It is suitable for demonstrating the product, not for storing important editorial data or operating a production publication.
 
