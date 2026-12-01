@@ -868,8 +868,18 @@ resource "aws_ecs_task_definition" "release" {
     }
   }])
 
-  depends_on = [aws_iam_role_policy_attachment.execution, aws_iam_role_policy.execution_secrets, aws_cloudwatch_log_group.web]
-  tags       = local.tags
+  depends_on = [
+    aws_iam_role_policy_attachment.execution,
+    aws_iam_role_policy.execution_secrets,
+    aws_cloudwatch_log_group.web,
+    aws_db_instance.postgres,
+    aws_elasticache_replication_group.redis,
+    aws_secretsmanager_secret_version.database_url,
+    aws_secretsmanager_secret_version.redis_url,
+    aws_secretsmanager_secret_version.editor_password,
+    aws_secretsmanager_secret_version.author_password
+  ]
+  tags = local.tags
 }
 
 resource "aws_ecs_task_definition" "scheduler" {
@@ -903,8 +913,19 @@ resource "aws_ecs_task_definition" "scheduler" {
     }
   }])
 
-  depends_on = [aws_iam_role_policy_attachment.execution, aws_iam_role_policy.execution_secrets, aws_cloudwatch_log_group.web]
-  tags       = local.tags
+  depends_on = [
+    aws_iam_role_policy_attachment.execution,
+    aws_iam_role_policy.execution_secrets,
+    aws_cloudwatch_log_group.web,
+    aws_db_instance.postgres,
+    aws_elasticache_replication_group.redis,
+    aws_secretsmanager_secret_version.database_url,
+    aws_secretsmanager_secret_version.redis_url,
+    aws_secretsmanager_secret_version.cron_secret,
+    aws_secretsmanager_secret_version.editor_password,
+    aws_secretsmanager_secret_version.author_password
+  ]
+  tags = local.tags
 }
 
 resource "aws_ecs_service" "web" {
@@ -936,8 +957,19 @@ resource "aws_ecs_service" "web" {
     container_port   = 3000
   }
 
-  depends_on = [aws_lb_listener.https, aws_lb_listener.http]
-  tags       = local.tags
+  depends_on = [
+    aws_lb_listener.https,
+    aws_lb_listener.http,
+    aws_wafv2_web_acl_association.app,
+    aws_db_instance.postgres,
+    aws_elasticache_replication_group.redis,
+    aws_secretsmanager_secret_version.database_url,
+    aws_secretsmanager_secret_version.redis_url,
+    aws_secretsmanager_secret_version.session_secret,
+    aws_secretsmanager_secret_version.ai_service_token,
+    aws_secretsmanager_secret_version.cron_secret
+  ]
+  tags = local.tags
 }
 
 resource "aws_cloudwatch_event_rule" "scheduled_publishing" {
@@ -985,9 +1017,11 @@ resource "aws_iam_role_policy" "eventbridge_ecs" {
 }
 
 resource "aws_cloudwatch_event_target" "scheduled_publishing" {
-  rule     = aws_cloudwatch_event_rule.scheduled_publishing.name
+  count = var.enable_scheduler ? 1 : 0
+
+  rule      = aws_cloudwatch_event_rule.scheduled_publishing.name
   target_id = "edition-scheduled-publisher"
-  arn      = aws_ecs_cluster.this.arn
+  arn       = aws_ecs_cluster.this.arn
   role_arn = aws_iam_role.eventbridge_ecs.arn
 
   ecs_target {
@@ -1013,7 +1047,11 @@ resource "aws_cloudwatch_event_target" "scheduled_publishing" {
     }]
   })
 
-  depends_on = [aws_iam_role_policy.eventbridge_ecs]
+  depends_on = [
+    aws_iam_role_policy.eventbridge_ecs,
+    aws_ecs_service.web,
+    aws_secretsmanager_secret_version.cron_secret
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "alb_5xx" {
