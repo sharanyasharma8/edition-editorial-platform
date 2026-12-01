@@ -40,6 +40,8 @@ jobs:
       - name: ESLint
         run: npm run lint
       - name: Unit tests and coverage
+        env:
+          NODE_ENV: test
         run: npm run test:coverage
       - name: Production build
         run: npm run build
@@ -193,6 +195,25 @@ jobs:
           node-version: 22
       - run: npm install --include=dev --no-audit --no-fund
       - run: npm run build-storybook
+
+  terraform-validate:
+    name: Terraform format and validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra/aws/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive
+      - name: Initialize providers without the remote state backend
+        run: terraform init -backend=false -input=false
+      - name: Validate infrastructure configuration
+        run: terraform validate
 
   lighthouse:
     name: Lighthouse lab measurements
