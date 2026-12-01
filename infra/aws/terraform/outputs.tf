@@ -67,3 +67,8 @@ output "runtime_secret_arns" {
     ai_service_token = aws_secretsmanager_secret.ai_service_token.arn
   }
 }
+
+output "waf_enabled" {
+  description = "Whether the AWS WAF Web ACL is associated with the public ALB."
+  value       = var.enable_waf
+}
