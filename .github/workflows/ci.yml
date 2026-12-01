@@ -218,6 +218,7 @@ jobs:
           name: edition-terraform-provider-lock
           path: infra/aws/terraform/.terraform.lock.hcl
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 1
       - name: Validate infrastructure configuration
         run: terraform validate
