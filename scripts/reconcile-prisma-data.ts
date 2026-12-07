@@ -9,10 +9,17 @@ type EntitySummary = {
   sha256: string;
 };
 
+type MediaBlobSummary = {
+  rows: number;
+  bytes: number;
+  sha256: string;
+};
+
 type ReconciliationReport = {
   schema: "edition-prisma-legacy-v1";
   generatedAt: string;
   entities: Record<EntityName, EntitySummary>;
+  mediaBlobs: MediaBlobSummary;
   relationships: {
     articlesWithoutPublication: number;
     articlesWithoutAuthor: number;
@@ -23,6 +30,11 @@ type ReconciliationReport = {
 };
 
 const prisma = new PrismaClient();
+const EMPTY_MEDIA_BLOBS: MediaBlobSummary = {
+  rows: 0,
+  bytes: 0,
+  sha256: createHash("sha256").digest("hex"),
+};
 
 function canonicalize(value: unknown): unknown {
   if (value instanceof Date) return value.toISOString();
@@ -48,10 +60,55 @@ function summariseRows(rows: unknown[]): EntitySummary {
 }
 
 /**
- * Read every entity and relationship count in one PostgreSQL repeatable-read
- * transaction so concurrent writes cannot produce a mixed-time reconciliation.
- * The report contains counts and digests only; raw records and password hashes
- * are never written to disk or printed.
+ * Hash binary media one row at a time. Never materialize the full media library
+ * in memory, and never put raw image bytes into the reconciliation artifact.
+ */
+async function summariseMediaBlobs(
+  tx: PrismaTypes.TransactionClient,
+  hasDataColumn: boolean,
+): Promise<MediaBlobSummary> {
+  if (!hasDataColumn) return EMPTY_MEDIA_BLOBS;
+
+  const digest = createHash("sha256");
+  let cursor: string | undefined;
+  let rows = 0;
+  let bytes = 0;
+
+  while (true) {
+    const batch = await tx.mediaAsset.findMany({
+      where: {
+        data: { not: null },
+        ...(cursor ? { id: { gt: cursor } } : {}),
+      },
+      orderBy: { id: "asc" },
+      take: 1,
+      select: { id: true, data: true },
+    });
+    if (batch.length === 0) break;
+
+    const asset = batch[0];
+    if (!asset.data) {
+      cursor = asset.id;
+      continue;
+    }
+
+    const content = Buffer.from(asset.data);
+    digest.update(asset.id, "utf8");
+    digest.update("\0", "utf8");
+    digest.update(createHash("sha256").update(content).digest());
+    rows += 1;
+    bytes += content.byteLength;
+    cursor = asset.id;
+  }
+
+  return { rows, bytes, sha256: digest.digest("hex") };
+}
+
+/**
+ * Read every legacy entity and relationship count in one PostgreSQL
+ * repeatable-read transaction so concurrent writes cannot produce a mixed-time
+ * reconciliation. Metadata is hashed separately from any optional binary data.
+ * Raw records, image bytes and password hashes are never written to disk/logs.
  */
 async function buildReport(): Promise<ReconciliationReport> {
   return prisma.$transaction(async (tx) => {
@@ -63,13 +120,29 @@ async function buildReport(): Promise<ReconciliationReport> {
       versions,
       mediaAssets,
       relationshipRows,
+      mediaDataColumnRows,
     ] = await Promise.all([
       tx.publication.findMany({ orderBy: { id: "asc" } }),
       tx.user.findMany({ orderBy: { id: "asc" } }),
       tx.author.findMany({ orderBy: { id: "asc" } }),
       tx.article.findMany({ orderBy: { id: "asc" } }),
       tx.articleVersion.findMany({ orderBy: { id: "asc" } }),
-      tx.mediaAsset.findMany({ orderBy: { id: "asc" } }),
+      tx.mediaAsset.findMany({
+        orderBy: { id: "asc" },
+        select: {
+          id: true,
+          url: true,
+          alt: true,
+          credit: true,
+          name: true,
+          mime: true,
+          bytes: true,
+          uploadedBy: true,
+          width: true,
+          height: true,
+          createdAt: true,
+        },
+      }),
       tx.$queryRaw<Array<{
         articlesWithoutPublication: bigint;
         articlesWithoutAuthor: bigint;
@@ -102,9 +175,20 @@ async function buildReport(): Promise<ReconciliationReport> {
                 )
             )) AS "articlesWithMissingLocalGalleryAssetRows"
       `,
+      tx.$queryRaw<Array<{ hasDataColumn: boolean }>>`
+        SELECT EXISTS (
+          SELECT 1
+          FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = 'MediaAsset'
+            AND column_name = 'data'
+        ) AS "hasDataColumn"
+      `,
     ]);
 
     const relationship = relationshipRows[0];
+    const mediaBlobs = await summariseMediaBlobs(tx, mediaDataColumnRows[0]?.hasDataColumn === true);
+
     return {
       schema: "edition-prisma-legacy-v1",
       generatedAt: new Date().toISOString(),
@@ -116,6 +200,7 @@ async function buildReport(): Promise<ReconciliationReport> {
         ArticleVersion: summariseRows(versions),
         MediaAsset: summariseRows(mediaAssets),
       },
+      mediaBlobs,
       relationships: {
         articlesWithoutPublication: Number(relationship.articlesWithoutPublication),
         articlesWithoutAuthor: Number(relationship.articlesWithoutAuthor),
@@ -142,6 +227,17 @@ function compareReports(
     if (prior.sha256 !== current.sha256) {
       differences.push(`${name}: SHA-256 changed`);
     }
+  }
+
+  const priorMedia = before.mediaBlobs ?? EMPTY_MEDIA_BLOBS;
+  if (priorMedia.rows !== after.mediaBlobs.rows) {
+    differences.push(`media blobs: row count ${priorMedia.rows} -> ${after.mediaBlobs.rows}`);
+  }
+  if (priorMedia.bytes !== after.mediaBlobs.bytes) {
+    differences.push(`media blobs: byte count ${priorMedia.bytes} -> ${after.mediaBlobs.bytes}`);
+  }
+  if (priorMedia.sha256 !== after.mediaBlobs.sha256) {
+    differences.push("media blobs: SHA-256 changed");
   }
 
   for (const key of Object.keys(before.relationships) as Array<keyof ReconciliationReport["relationships"]>) {

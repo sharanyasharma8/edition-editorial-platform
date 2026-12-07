@@ -22,6 +22,7 @@ jobs:
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
       SESSION_SECRET: ci-only-session-secret-please-never-use-in-production-0123456789
       DATABASE_URL: postgresql://edition:ci_only_password@127.0.0.1:5432/edition?schema=public
+      DIRECT_URL: postgresql://edition:ci_only_password@127.0.0.1:5432/edition?schema=public
       EDITION_USE_DB: "false"
       AI_PROVIDER: demo
     steps:
@@ -77,13 +78,13 @@ jobs:
         run: python -m pip install -r services/ai/requirements.txt
       - name: Contract tests
         working-directory: services/ai
-        run: pytest -q
+        run: pytest -q --strict-markers
       - name: Deterministic evaluation contract
         working-directory: services/ai
         run: python evaluate.py
 
   browser-e2e:
-    name: Browser E2E against PostgreSQL
+    name: Browser E2E against PostgreSQL without Redis
     needs: web-quality
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -101,22 +102,13 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 20
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
     env:
       NODE_ENV: production
       NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
       SESSION_SECRET: ci-only-session-secret-please-never-use-in-production-0123456789
       EDITION_USE_DB: "true"
       DATABASE_URL: postgresql://edition:edition_ci_password@127.0.0.1:5432/edition?schema=public
-      REDIS_URL: redis://127.0.0.1:6379
+      DIRECT_URL: postgresql://edition:edition_ci_password@127.0.0.1:5432/edition?schema=public
       CRON_SECRET: edition-ci-cron-secret
       AI_PROVIDER: demo
       COOKIE_SECURE: "false"
@@ -247,6 +239,36 @@ jobs:
             config.key?("databases") || services.any? { |item| %w[worker cron keyvalue pserv].include?(item["type"]) }
 
           puts "Render Blueprint valid: one Singapore Free web service; no paid datastores or workers."
+          RUBY
+      - name: Validate optional Neon-backed Free deployment profile
+        run: |
+          ruby -ryaml <<'RUBY'
+          config = YAML.safe_load_file("render.neon.yaml")
+          services = config.fetch("services")
+          abort "Expected exactly one web service" unless services.length == 1
+
+          service = services.first
+          env = service.fetch("envVars").to_h { |entry| [entry["key"], entry] }
+          abort "Neon profile must remain on the free Node web plan" unless
+            service["type"] == "web" &&
+            service["runtime"] == "node" &&
+            service["plan"] == "free"
+          abort "Neon pooled and direct URLs must be private sync values" unless
+            env.dig("DATABASE_URL", "sync") == false &&
+            env.dig("DIRECT_URL", "sync") == false
+          abort "Database mode must be enabled" unless env.dig("EDITION_USE_DB", "value") == "true"
+          abort "Seed-only read fallback must be enabled for static builds" unless env.dig("EDITION_BUILD_READ_SEED", "value") == "true"
+          abort "Local JSON demo mode must be disabled" unless env.dig("RENDER_FREE_DEMO", "value") == "false"
+          abort "Demo credential authentication must be disabled" unless env.dig("ENABLE_DEMO_AUTH", "value") == "false"
+          abort "Redis and AI sidecar must not be provisioned for this profile" unless
+            !env.key?("REDIS_URL") && !env.key?("AI_SERVICE_URL")
+          abort "The deployment must migrate Prisma and seed before app startup" unless
+            service["startCommand"].include?("prisma migrate deploy") &&
+            service["startCommand"].include?("prisma/seed.ts")
+          abort "No extra paid resources may be part of this profile" if
+            config.key?("databases") || services.any? { |item| %w[worker cron keyvalue pserv].include?(item["type"]) }
+
+          puts "Neon profile valid: one Singapore Free web service with externally supplied pooled and direct PostgreSQL URLs."
           RUBY
 
   lighthouse:

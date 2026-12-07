@@ -25,8 +25,21 @@ export async function GET() {
 
   if (freeDemo && !process.env.REDIS_URL) {
     skippedDependencies.push("redis");
+  } else if (!process.env.REDIS_URL && process.env.EDITION_USE_DB === "true") {
+    // Redis is an optional cache in the durable profile. Login rate limits
+    // use shared PostgreSQL buckets when no Redis service is provisioned.
+    checks.redis = true;
+    skippedDependencies.push("redis-cache (PostgreSQL rate-limit fallback)");
   } else {
-    checks.redis = await checkRedisConnection();
+    const redisHealthy = await checkRedisConnection();
+    if (!redisHealthy && process.env.EDITION_USE_DB === "true") {
+      // Redis only accelerates caches. The database-backed limiter remains
+      // available, so a missing cache must not make the whole app unready.
+      checks.redis = true;
+      skippedDependencies.push("redis-cache (PostgreSQL rate-limit fallback)");
+    } else {
+      checks.redis = redisHealthy;
+    }
   }
 
   if (process.env.AI_SERVICE_URL) {
@@ -39,7 +52,8 @@ export async function GET() {
     } catch {
       checks.ai = false;
     }
-  } else if (freeDemo && (process.env.AI_PROVIDER || "demo").toLowerCase() === "demo") {
+  } else if ((freeDemo || (process.env.AI_PROVIDER || "demo").toLowerCase() === "demo")) {
+    // Local deterministic demo suggestions do not require the Python sidecar.
     skippedDependencies.push("ai-service");
   } else if (process.env.NODE_ENV === "production") {
     checks.ai = false;

@@ -29,6 +29,32 @@ export async function GET(
 
   const extension = path.extname(filename).toLowerCase();
   const absolutePath = path.join(uploadDirectory, filename);
+
+  if (process.env.EDITION_USE_DB === "true") {
+    try {
+      const { prisma } = await import("@/lib/prisma");
+      const asset = await prisma.mediaAsset.findFirst({
+        where: { url: `/api/media/${filename}` },
+        select: { data: true },
+      });
+      if (asset?.data) {
+        const bytes = new Uint8Array(asset.data);
+        return new Response(bytes, {
+          headers: {
+            "Content-Type": contentTypes[extension],
+            "Content-Length": String(bytes.byteLength),
+            "Cache-Control": "public, max-age=31536000, immutable",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": "inline",
+          },
+        });
+      }
+    } catch (error) {
+      console.error("[edition] PostgreSQL media read failed.", error);
+      return NextResponse.json({ error: "Media asset is temporarily unavailable." }, { status: 503 });
+    }
+  }
+
   try {
     const bytes = await fs.readFile(absolutePath);
     return new Response(new Uint8Array(bytes), {

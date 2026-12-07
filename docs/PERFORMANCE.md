@@ -17,9 +17,20 @@
 - Related-story recommendations are behind a Suspense boundary.
 - Reduced-motion CSS is present for users requesting reduced motion.
 
-## Measurement status
+## Lighthouse lab measurements
 
-No Lighthouse, field Core Web Vitals, bundle-size, accessibility audit or screen-reader result has been measured in this workspace. Do not treat target values as achieved values.
+The latest main-branch CI run [47863530179](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179) published 12 Lighthouse reports across the four configured reader routes:
+
+| Metric | Observed range |
+|---|---:|
+| Performance | 97–100 |
+| Accessibility | 98–100 |
+| Best Practices | 100 |
+| SEO | 100 |
+
+[Download/view the 12-report CI artifact](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179/artifacts/16078129220).
+
+These are repeated desktop lab measurements from the CI environment. They are not field Core Web Vitals, real-user INP, a guarantee for all devices/networks, or a formal WCAG conformance assessment. No field LCP/INP/CLS, independent screen-reader audit, or keyboard-only Studio review has been recorded. Do not represent the lab accessibility scores as WCAG certification.
 
 `.lighthouserc.json` configures repeatable local lab runs against both publication homepages and two seeded article routes. Run:
 

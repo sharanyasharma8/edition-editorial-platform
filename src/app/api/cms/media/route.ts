@@ -49,7 +49,14 @@ export async function GET() {
   if (process.env.EDITION_USE_DB === "true") {
     try {
       const { prisma } = await import("@/lib/prisma");
-      const rows = await prisma.mediaAsset.findMany({ orderBy: { createdAt: "desc" } });
+      const rows = await prisma.mediaAsset.findMany({
+        orderBy: { createdAt: "desc" },
+        // Do not transfer the stored image bytes when listing library metadata.
+        select: {
+          id: true, url: true, name: true, alt: true, credit: true,
+          mime: true, bytes: true, uploadedBy: true, createdAt: true,
+        },
+      });
       return NextResponse.json({ media: rows.map((row) => ({
         id: row.id,
         url: row.url,
@@ -192,34 +199,46 @@ export async function POST(request: Request) {
       console.error("[edition] S3 media upload failed.", error);
       return NextResponse.json({ error: "Media upload failed. Check S3 permissions and database availability." }, { status: 503 });
     }
+  } else if (process.env.EDITION_USE_DB === "true") {
+    // The free database profile stores small uploads in PostgreSQL, avoiding
+    // Render's ephemeral filesystem and any separately billed object store.
+    url = `/api/media/${filename}`;
+    try {
+      const { prisma } = await import("@/lib/prisma");
+      await prisma.mediaAsset.create({
+        data: {
+          id: itemBase.id,
+          url,
+          alt: metadata.data.alt,
+          credit: metadata.data.credit,
+          name: itemBase.name,
+          mime: itemBase.mime,
+          bytes: itemBase.bytes,
+          uploadedBy: user.name,
+          data: new Uint8Array(bytes),
+        },
+      });
+    } catch (error) {
+      console.error("[edition] PostgreSQL media upload failed.", error);
+      return NextResponse.json({ error: "The image was not added to the media library because its bytes could not be stored." }, { status: 503 });
+    }
   } else {
     await fs.mkdir(uploadDir, { recursive: true });
     await fs.writeFile(path.join(uploadDir, filename), bytes, { flag: "wx" });
     url = `/api/media/${filename}`;
-    if (process.env.EDITION_USE_DB === "true") {
-      try {
-        const { prisma } = await import("@/lib/prisma");
-        await prisma.mediaAsset.create({ data: { id: itemBase.id, url, alt: metadata.data.alt, credit: metadata.data.credit, name: itemBase.name, mime: itemBase.mime, bytes: itemBase.bytes, uploadedBy: user.name } });
-      } catch (error) {
-        await fs.rm(path.join(uploadDir, filename), { force: true }).catch(() => undefined);
-        console.error("[edition] Local media metadata persistence failed.", error);
-        return NextResponse.json({ error: "The image was not added to the media library because its metadata could not be saved." }, { status: 503 });
-      }
-    } else {
-      const temporaryManifest = `${manifestPath}.${id}.tmp`;
-      try {
-        const current = await readManifest();
-        await fs.mkdir(path.dirname(manifestPath), { recursive: true });
-        await fs.writeFile(temporaryManifest, JSON.stringify([{ ...itemBase, url }, ...current], null, 2), { flag: "wx" });
-        await fs.rename(temporaryManifest, manifestPath);
-      } catch (error) {
-        await Promise.all([
-          fs.rm(path.join(uploadDir, filename), { force: true }).catch(() => undefined),
-          fs.rm(temporaryManifest, { force: true }).catch(() => undefined),
-        ]);
-        console.error("[edition] Local media manifest persistence failed.", error);
-        return NextResponse.json({ error: "The image was not added to the media library because its metadata could not be saved." }, { status: 503 });
-      }
+    const temporaryManifest = `${manifestPath}.${id}.tmp`;
+    try {
+      const current = await readManifest();
+      await fs.mkdir(path.dirname(manifestPath), { recursive: true });
+      await fs.writeFile(temporaryManifest, JSON.stringify([{ ...itemBase, url }, ...current], null, 2), { flag: "wx" });
+      await fs.rename(temporaryManifest, manifestPath);
+    } catch (error) {
+      await Promise.all([
+        fs.rm(path.join(uploadDir, filename), { force: true }).catch(() => undefined),
+        fs.rm(temporaryManifest, { force: true }).catch(() => undefined),
+      ]);
+      console.error("[edition] Local media manifest persistence failed.", error);
+      return NextResponse.json({ error: "The image was not added to the media library because its metadata could not be saved." }, { status: 503 });
     }
   }
 

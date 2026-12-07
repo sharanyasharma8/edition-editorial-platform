@@ -8,7 +8,7 @@
 - Spring Boot 4.2.0
 - Spring MVC and Actuator
 - JDBC and PostgreSQL
-- Flyway V1–V9
+- Flyway V1–V11
 - JUnit 5, Spring MVC tests and PostgreSQL integration tests
 
 Exposed endpoints:
@@ -70,15 +70,15 @@ mvn -B -ntp -f services/editorial-api/pom.xml \
 ```
 
 Use a disposable empty database. CI runs PostgreSQL 16 and:
-1. applies Flyway V1–V9 to a clean schema and verifies the migrated schema;
-2. creates a separate schema, applies V1, inserts representative legacy rows, applies V2–V9, and verifies the populated fixture upgrade;
+1. applies Flyway V1–V11 to a clean schema and verifies the migrated schema;
+2. creates a separate schema, applies V1, inserts representative legacy rows, applies V2–V11, and verifies the populated fixture upgrade;
 3. tests draft revision persistence, exact publication projection preservation, authorization, IDOR rejection, optimistic concurrency, idempotent replay, slug uniqueness and audit/outbox transaction effects.
 
 The populated test is a synthetic fixture. It does not establish that a deployed Prisma database has been baselined or reconciled.
 
 ## Database ownership and migration safety
 
-The nine Flyway migrations are located in `src/main/resources/db/migration`:
+The eleven Flyway migrations are located in `src/main/resources/db/migration`:
 - V1: clean-install schema equivalent to the effective legacy Prisma schema;
 - V2: organization/publication membership, complete revisions and pointers, approval provenance, session revocation storage, scheduling/outbox/audit/idempotency tables;
 - V3: explicit article contributor assignments;
@@ -87,9 +87,11 @@ The nine Flyway migrations are located in `src/main/resources/db/migration`:
 - V6: assignment-to-publication-membership foreign key;
 - V7: one-time service-request nonce storage for replay protection;
 - V8: durable publication cache epochs and a trigger for newly inserted publications;
-- V9: immutable author/byline snapshots on all article revisions.
+- V9: immutable author/byline snapshots on all article revisions;
+- V10: shared PostgreSQL rate-limit buckets, compatible with the Next.js BFF's no-Redis profile;
+- V11: nullable PostgreSQL `BYTEA` content for small media uploads in the database-backed Free profile.
 
-V1 creates the schema on an **empty** database. For a populated Prisma database, do not run V1 DDL. Back up, preflight and explicitly baseline Flyway at version 1, then review and apply V2–V9 with the documented maintenance procedure. See [the database migration guide](../../docs/DATABASE_MIGRATION.md).
+V1 creates the schema on an **empty** database. For a populated Prisma database, do not run V1 DDL. Back up, preflight and explicitly baseline Flyway at version 1, then review and apply V2–V11 with the documented maintenance procedure. See [the database migration guide](../../docs/DATABASE_MIGRATION.md).
 
 Flyway is deliberately disabled by default (`EDITION_FLYWAY_ENABLED=false`); `baseline-on-migrate` is false and Flyway clean is disabled. The Java service must not be enabled as an editorial writer while Prisma remains active. Do not configure uncontrolled dual writes.
 
@@ -179,7 +181,7 @@ before Java becomes the reader authority. Failed deliveries use bounded
 retry/backoff and dead-letter after eight attempts.
 
 Flyway V8 creates and seeds `PublicationCacheEpoch`; V9 adds non-null frozen author/byline snapshots to every revision and backfills legacy rows from their current Author profile. Neither worker should be
-enabled until V1–V9 have been adopted and the service has a verified database
+enabled until V1–V11 have been adopted and the service has a verified database
 connection. Local tests call the workers directly against disposable
 PostgreSQL fixtures; they do not imply that a worker has been deployed.
 
@@ -237,7 +239,7 @@ Java CI run [47852186761](https://github.com/sharanyasharma8/edition-editorial-p
 passed the H2/unit and PostgreSQL-enabled phases. PostgreSQL reported
 **83 tests, zero failures, zero errors and zero skips**, including create-draft,
 revision-save, workflow commands, scheduler/outbox workers, public reader
-service and HTTP controller, V1–V9 clean migration and synthetic legacy upgrade,
+service and HTTP controller, V1–V11 clean migration and synthetic legacy upgrade,
 and service-token authentication/replay checks.
 
 This verifies the implementation against disposable PostgreSQL fixtures. It

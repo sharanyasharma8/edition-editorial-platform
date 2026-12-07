@@ -13,9 +13,9 @@ Each publication has its own identity while sharing the same Next.js application
 
 ## Project status
 
-EDITION is deployed as a **Render Free portfolio demo** at the URL above. The deployment configuration and Java/Flyway foundation are merged into `main`. The latest main-branch CI run [47859601859](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47859601859) passed all **8/8 jobs**, including the web production build, Storybook, Docker Compose, PostgreSQL browser E2E (**9/9**), AI checks, Render Blueprint, live Render health/public-route smoke and Lighthouse. The live health response confirmed the `render-free-demo` profile and explicitly reported database, Redis and AI sidecar as skipped services. Authenticated live Studio login, CMS writes, media upload and AI UI interactions still need manual verification.
+EDITION is deployed as a **Render Free portfolio demo** at the URL above. The deployment configuration and Java/Flyway foundation are merged into `main`. The latest main-branch CI run [47863530179](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179) passed all **8/8 jobs**, including the web production build, Storybook, Docker Compose, PostgreSQL browser E2E (**9/9**), AI checks, Render Blueprint, live Render health/public-route smoke and Lighthouse. The live health response confirmed the `render-free-demo` profile and explicitly reported database, Redis and AI sidecar as skipped services. Authenticated live Studio login, CMS writes, media upload and AI UI interactions still need manual verification.
 
-The Free profile serves checked-in sample content and deterministic in-app AI responses. It does not provision a database, Redis, a separate AI service, a background worker, scheduled publishing, or persistent disk. Demo login is enabled only for the explicit Render Free profile through `RENDER_FREE_DEMO=true` and `ENABLE_DEMO_AUTH=true`; editor/author passwords are private Blueprint sync values. CMS edits and media uploads use ephemeral local storage and may disappear after restart or redeploy. This is a portfolio demo, not a production publication.
+The default Free profile serves checked-in sample content and deterministic in-app AI responses. It does not provision a database, Redis, a separate AI service, a background worker, scheduled publishing, or persistent disk. An optional [Neon Free PostgreSQL deployment profile](./docs/RENDER_DEPLOYMENT.md#optional-neon-free-database-profile) is also provided for testing the existing Prisma-backed CMS with persisted database records; it is a separate deployment and is not the Java/Flyway cutover. Demo login is enabled only for the explicit Render Free profile through `RENDER_FREE_DEMO=true` and `ENABLE_DEMO_AUTH=true`; editor/author passwords are private Blueprint sync values. CMS edits and media uploads use ephemeral local storage and may disappear after restart or redeploy. This is a portfolio demo, not a production publication.
 
 - [Render deployment guide](./docs/RENDER_DEPLOYMENT.md)
 - [QA status and verification evidence](./docs/QA_STATUS.md)
@@ -253,7 +253,7 @@ The merged Java service contains:
   unpublish/archive/restore workflow commands. Publishing and scheduling
   require explicit human approval for the exact current revision.
 - Opt-in leased scheduler and idempotent outbox workers. They remain disabled
-  until a durable Java deployment and V1–V9 database adoption are verified.
+  until a durable Java deployment and complete Flyway adoption are verified.
 - Public reader endpoints that return only the immutable revision referenced
   by `Article.publishedRevisionId`, including frozen byline details and the
   publication cache epoch.
@@ -267,6 +267,18 @@ Next.js/Prisma. The Java command BFF clients exist but are not wired into
 those routes. The Java reader adapter is gated by
 `EDITION_JAVA_READER_ENABLED=false` by default. There are no dual writes,
 and Java is not deployed as the active writer or reader.
+
+### Free-tier readiness extension (PR #6)
+
+This follow-up adds an optional [Neon Free PostgreSQL Blueprint](./docs/RENDER_DEPLOYMENT.md#optional-neon-free-database-profile) without changing the existing Render demo. It keeps the application on Next.js/Prisma; Java reader, writer and worker flags remain disabled.
+
+- PostgreSQL-backed shared rate limiting, so production login and assistant limits do not require a separate Redis instance.
+- PostgreSQL BYTEA storage for small media uploads, so the database-backed Free profile does not point media metadata at Render's ephemeral filesystem.
+- An explicit, read-only seed-content fallback for Next static generation; runtime reads and all writes still require PostgreSQL.
+- Production AI sidecar authentication defaults to fail closed, pytest no longer skips its demo-embedding guard, and external-processing consent is single-use.
+- Flyway V10/V11 add the shared rate-limit table and optional media-byte column for the future Java schema. The Neon profile itself uses the Prisma migrations, not Flyway.
+
+PR: [#6 — free-tier database and AI security readiness](https://github.com/sharanyasharma8/edition-editorial-platform/pull/6). The existing main-branch Render demo remains local-JSON/ephemeral until that separate profile is deliberately deployed.
 
 ### Verified Edition 2.0 CI
 
@@ -341,7 +353,7 @@ Useful development commands:
 
 ### Latest recorded CI verification
 
-The latest main-branch run [47859601859](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47859601859) passed **8/8 jobs** on `main`, including web quality/production build, Storybook, Docker Compose, AI contract/evaluation, Render Blueprint, live Render health/public-route smoke, PostgreSQL browser E2E (**9/9**) and Lighthouse. The separate Java/PostgreSQL acceptance run [47852186761](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761) passed **83 tests with zero failures, errors or skips** in its PostgreSQL-enabled phase. The full PR application run [47852186850](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850) also passed every applicable job. See [the QA status log](./docs/QA_STATUS.md) for exact evidence and release limitations. CI uses disposable test databases; it does not prove a real-data migration, Java production deployment or writer/reader cutover.
+The latest main-branch run [47863530179](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179) passed **8/8 jobs** on `main`, including web quality/production build, Storybook, Docker Compose, AI contract/evaluation, Render Blueprint, live Render health/public-route smoke, PostgreSQL browser E2E (**9/9**) and Lighthouse. The separate Java/PostgreSQL acceptance run [47852186761](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761) passed **83 tests with zero failures, errors or skips** in its PostgreSQL-enabled phase. The full PR application run [47852186850](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850) also passed every applicable job. See [the QA status log](./docs/QA_STATUS.md) for exact evidence and release limitations. CI uses disposable test databases; it does not prove a real-data migration, Java production deployment or writer/reader cutover.
  
 ## Editorial content and data notes
 

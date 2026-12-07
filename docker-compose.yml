@@ -61,6 +61,7 @@ services:
       DEMO_EDITOR_PASSWORD: ${DEMO_EDITOR_PASSWORD:-edition-demo-pass}
       DEMO_AUTHOR_PASSWORD: ${DEMO_AUTHOR_PASSWORD:-author-demo-pass}
       DATABASE_URL: postgresql://edition:edition_local_pw@db:5432/edition?schema=public
+      DIRECT_URL: postgresql://edition:edition_local_pw@db:5432/edition?schema=public
       REDIS_URL: redis://redis:6379
       AI_SERVICE_URL: http://ai:8001
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-local-internal-edition-service-token-change-me}
