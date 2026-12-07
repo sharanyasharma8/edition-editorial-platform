@@ -2,7 +2,6 @@ package com.edition.editorial.api;
 
 import java.net.URI;
 
-import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,8 +46,7 @@ public class InternalArticleRevisionController {
             @PathVariable String articleId,
             @RequestAttribute(InternalServiceAuthenticationFilter.ACTOR_ATTRIBUTE)
                     VerifiedEditorialActor actor,
-            @RequestBody SaveRevisionRequest request,
-            HttpServletRequest httpRequest) {
+            @RequestBody SaveRevisionRequest request) {
         String organizationId = resolveOrganizationId(publicationId);
 
         SaveArticleRevisionCommand command = new SaveArticleRevisionCommand(
@@ -63,7 +61,6 @@ public class InternalArticleRevisionController {
         return ResponseEntity.created(URI.create(
                         "/internal/v1/publications/" + publicationId
                                 + "/articles/" + articleId + "/revisions/" + result.revisionId()))
-                .header("X-Request-ID", httpRequest.getHeader("X-Request-ID"))
                 .body(result);
     }
 
