@@ -1,14 +1,22 @@
 # EDITION QA status
 
 **Snapshot date:** 7 December 2026  
-**Release branch:** `deploy/edition-production-readiness`  
-**Pull request:** [#3 — Prepare EDITION for Render Free](https://github.com/sharanyasharma8/edition-editorial-platform/pull/3)
+**Default/release branch:** `main`  
+**Current main commit:** `803902a4d1dd92af8ea17ec1e64c72e869cc23ea`  
+**Merged deployment PR:** [#3 — Prepare EDITION for Render Free](https://github.com/sharanyasharma8/edition-editorial-platform/pull/3)  
+**Merged Java foundation PR:** [#4 — Java/Flyway migration foundation](https://github.com/sharanyasharma8/edition-editorial-platform/pull/4)
+
+## Current release status
+
+The Render Free deployment foundation and Java/Flyway migration foundation are both merged into `main`. The AI governance/consent work from PR #1 is included in the Render release merge. PR #2 was closed as superseded by the merged CI/deployment workflow. There are no open pull requests among these four work items.
+
+[Main-branch CI run 47823907186](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47823907186) passed **8/8 jobs** on commit `803902a`: web quality and production build; Storybook; Render Blueprint validation; AI contracts/evaluation; Docker Compose integration; PostgreSQL browser E2E; Lighthouse; and live Render public health plus THE EDIT/FORM route smoke.
+
+[Java/Flyway CI run 47822844567](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47822844567) passed on the Java foundation head before merge. The PostgreSQL-enabled Java execution ran 55 tests with zero failures, errors, or skips and applied V1–V7 to clean and populated synthetic PostgreSQL fixtures.
 
 ## Render deployment profile
 
-The release branch targets one Render Free web service in Singapore. The root `render.yaml` creates no database, Redis-compatible Key Value store, AI sidecar, worker, cron job, or persistent disk. The app uses local JSON demo storage and deterministic AI responses.
-
-The release branch continues to run the web, browser, Compose, Storybook, Lighthouse, Render Blueprint and AI checks. The separate architecture PR #4 is stacked on this branch and is not yet part of `main` or the live Render deployment. The current PR #4 head has a separate, successful full CI run documented below.
+The Render Free profile defines exactly one Singapore-region Node web service. It does not provision PostgreSQL, Redis-compatible Key Value, the FastAPI sidecar, workers, cron jobs, or persistent disk. It uses checked-in JSON demo content and deterministic in-app AI responses. CMS edits and uploaded media use ephemeral local storage; this remains a portfolio demo, not a durable production publication.
 
 ## Historical verified baseline
 
@@ -47,9 +55,11 @@ Evidence supplied by the project owner on 1 December 2026:
 - Opening `/api/health` in the browser returned JSON with `"status":"ok"`, `"service":"edition-web"`, and `"profile":"render-free-demo"`.
 - The response listed `"web":true` in `checks` and included `database`, `redis`, and `ai-service` in `skippedDependencies`. The skipped list is the important qualification: those optional services are intentionally not deployed by the Free Blueprint; the aggregate true flags must not be read as proof that PostgreSQL, Redis, or the AI sidecar are running.
 
-This verifies that Render reported the web service Live and the app's health endpoint responded on 1 December 2026. The later GitHub CI checks verify sign-in, role permissions, Compose CMS readiness, GraphQL published-only visibility, media workflow and other behavior in isolated test environments; they are not a new smoke test of the live Render URL. The live homepage/article experience, role permissions, writes, media and AI helper therefore still need a fresh manual browser check on the deployed service. The health verification recorded here is grounded in the owner's screenshots rather than an independent remote probe.
+The latest main-branch workflow independently contacted the public Render URL. It verified the live health response (`status: ok`, service `edition-web`, profile `render-free-demo`), confirmed that database, Redis, and AI sidecar are explicitly listed as skipped, and received HTTP 200 HTML responses from both `/edit` and `/form`. The first health request needed a retry while the sleeping Free service woke; the final health and route checks passed.
 
-Follow [the Render deployment runbook](./RENDER_DEPLOYMENT.md) for the expected one-service Free configuration and remaining smoke tests. Do not add a Free Postgres database for long-term data because Render Free Postgres expires after 30 days.
+This public smoke does not authenticate to Studio or exercise authenticated CMS mutations, media upload, or AI UI interactions on the live deployment. Those remain manual checks. CI does exercise seeded editor authentication, published-only GraphQL, PostgreSQL workflows and browser behavior in isolated test environments; that is not a substitute for a live authenticated session test.
+
+Follow [the Render deployment runbook](./RENDER_DEPLOYMENT.md) for the one-service Free configuration. Do not add a Free Postgres database for long-term data: this deployment profile intentionally has no durable database or filesystem.
 
 ## Known limitations of the Render Free profile
 
@@ -60,15 +70,12 @@ Follow [the Render deployment runbook](./RENDER_DEPLOYMENT.md) for the expected 
 - Rate limiting is process-local in this single-instance demo and resets when the service restarts.
 - This profile is suitable for a portfolio preview, not production editorial data or customer accounts.
 
-## Remaining checks after Render deployment
+## Remaining manual checks for the Render Free demo
 
-1. Confirm the Blueprint creates only the single Free web service in Singapore and that no billable resource was added.
-2. Verify `/api/health` returns HTTP 200 and identifies `render-free-demo`.
-3. Verify THE EDIT and FORM routes, article pages, static assets, metadata and responsive layout.
-4. Test Studio login with the private demo credentials, author/editor role boundaries, same-origin mutations and logout.
-5. Test the deterministic AI helper and media upload flow, remembering that file and CMS writes are temporary.
-6. Leave the service idle for longer than 15 minutes and confirm it wakes successfully. Treat any local file changes as disposable.
-7. Complete manual keyboard, focus, screen-reader, zoom/reflow, security/privacy, and content-rights reviews before sharing the demo publicly.
+1. Sign in to the live Studio with the privately configured demo accounts and verify editor/author role boundaries, same-origin mutations and logout.
+2. Manually exercise the live deterministic AI assistant and media upload UI; treat all CMS edits and uploads as disposable.
+3. Confirm an idle service wakes after the Free sleep period. The latest health smoke needed a retry while the service woke, but did not test a full idle interval.
+4. Complete keyboard/focus/screen-reader/zoom-reflow checks, and a human security, privacy and content-rights review before public portfolio promotion.
 
 ## Reproduction commands
 
@@ -97,12 +104,12 @@ python evaluate.py
 
 ## Edition 2.0 migration and verification status — 7 December 2026
 
-**Working branch:** `architecture/edition-2.0-foundation`  
-**Draft PR:** [#4 — Java/Flyway migration foundation](https://github.com/sharanyasharma8/edition-editorial-platform/pull/4)  
-**PR #4 base:** `deploy/edition-production-readiness` (stacked on PR #3; not a main-branch release)  
-**Latest fully verified implementation head:** `687c4ff1e5711d3d6157042ac16ae15c66086024`  
-**PR #4 state:** open, draft, unmerged.  
-**PR #3 state:** open, non-draft, targets `main`.
+**Merged source branch:** `architecture/edition-2.0-foundation`  
+**Merged PR:** [#4 — Java/Flyway migration foundation](https://github.com/sharanyasharma8/edition-editorial-platform/pull/4)  
+**Current release branch:** `main`  
+**Current main commit:** `803902a4d1dd92af8ea17ec1e64c72e869cc23ea`  
+**Java foundation CI head:** `529008d10e0d53f2c81ce2511c14be5cb103a3c6`  
+**PR #4 and PR #3:** merged and closed.
 
 ### Current implementation status
 
@@ -133,7 +140,7 @@ python evaluate.py
 
 ### Verified Java/Flyway evidence
 
-[Java CI run 47818083223](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47818083223) passed on the current implementation head `687c4ff1`.
+[Java CI run 47822844567](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47822844567) passed on the final pre-merge Java foundation head `529008d10e0d53f2c81ce2511c14be5cb103a3c6`.
 
 The PostgreSQL-enabled Maven execution reported **55 tests, zero failures, zero errors and zero skips**. It includes:
 - 10 PostgreSQL revision-save command scenarios;
@@ -150,7 +157,7 @@ The same run applied V1–V7 to the clean PostgreSQL schema and upgraded the pop
 
 ### Verified full application CI evidence
 
-[Full application CI run 47818083228](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47818083228) completed with **7/7 jobs successful** on the same source head `687c4ff1`.
+[Main-branch full application CI run 47823907186](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47823907186) completed with **8/8 jobs successful** on merged release commit `803902a`. The additional eighth job checks the live Render health profile and both public publication routes.
 
 | Job | Result | Exact verification |
 |---|---|---|
@@ -175,7 +182,7 @@ The same run applied V1–V7 to the clean PostgreSQL schema and upgraded the pop
 
 ### Render deployment status versus CI evidence
 
-PR #3 remains the Render deployment-readiness branch targeting `main`; PR #4 is stacked on it and is not merged. The public Render URL was owner-verified as Live and its health endpoint responded on 1 December 2026. The current CI evidence above is from GitHub-hosted isolated test deployments, not a fresh manual smoke test of the live Render URL. The Render Free profile remains a resettable portfolio demo with local JSON data and ephemeral filesystem; do not use it for durable editorial/customer data.
+PR #3 and PR #4 are merged into `main`. The latest main-branch CI includes a real public smoke of the Render URL: the live health profile and both `/edit` and `/form` routes passed. Authenticated Studio login, live CMS mutations, media upload and AI UI interactions were not included in that public smoke and still need manual verification. The Render Free profile remains a resettable portfolio demo with local JSON data and an ephemeral filesystem; do not use it for durable editorial/customer data.
 
 ### Remaining gates before Java becomes authoritative
 
@@ -186,7 +193,7 @@ PR #3 remains the Render deployment-readiness branch targeting `main`; PR #4 is 
 5. Run an explicit Flyway baseline and V1–V7 migration against a disposable copy of a real populated Prisma database; collect source/target row counts, relationships, SHA-256 hashes and media reconciliation.
 6. Rehearse backup restore, migration interruption, rollback/forward repair and deployment recovery.
 7. Improve application-wide automated test coverage; current suite is green but the aggregate statement coverage is low.
-8. Complete manual browser smoke tests on the live Render URL, and complete load/security/privacy/accessibility reviews before production claims.
+8. Complete the remaining authenticated Studio/AI/media manual checks on the live Render URL, and complete load/security/privacy/accessibility reviews before production claims.
 9. Only then perform a controlled single-writer cutover: stop Prisma writes/migrations in the same release Java becomes the sole writer. Do not dual-write or silently fall back to JSON.
 
-PR #4 remains draft and unmerged. The current Next.js/Prisma application remains the active product and sole write authority. This branch is a tested migration foundation, not a production-ready Java cutover.
+PR #4 is merged, but the merge is only the tested migration foundation. The current Next.js/Prisma application remains the active product and sole write authority. No Java production deployment, real-data baseline, or writer cutover has occurred.
