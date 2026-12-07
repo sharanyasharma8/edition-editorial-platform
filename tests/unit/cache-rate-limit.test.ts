@@ -17,6 +17,7 @@ import { consumeRateLimit } from "@/lib/cache";
 describe("PostgreSQL-backed production rate limiting", () => {
   beforeEach(() => {
     vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("SESSION_SECRET", "a-test-session-secret-with-at-least-32-characters");
     vi.stubEnv("EDITION_USE_DB", "true");
     vi.stubEnv("REDIS_URL", "");
     vi.stubEnv("ENABLE_DEMO_AUTH", "false");
@@ -39,6 +40,7 @@ describe("PostgreSQL-backed production rate limiting", () => {
     expect(result.unavailable).toBeUndefined();
     expect(mocks.transaction).toHaveBeenCalledOnce();
     expect(mocks.query).toHaveBeenCalledOnce();
+    expect(JSON.stringify(mocks.query.mock.calls[0])).not.toContain("login:client");
     expect(mocks.execute).toHaveBeenCalledOnce();
   });
 
@@ -49,6 +51,18 @@ describe("PostgreSQL-backed production rate limiting", () => {
 
     expect(result).toMatchObject({ allowed: false, remaining: 0, retryAfterSeconds: 45 });
     expect(result.unavailable).toBeUndefined();
+  });
+
+  it("fails closed when production rate-limit key hashing has no stable secret", async () => {
+    vi.stubEnv("SESSION_SECRET", "");
+    const result = await consumeRateLimit("login:client", 3, 60);
+    expect(result).toMatchObject({
+      allowed: false,
+      remaining: 0,
+      retryAfterSeconds: 60,
+      unavailable: true,
+    });
+    expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
   it("fails closed when PostgreSQL rate-limit storage is unavailable", async () => {
