@@ -2,10 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AIWorkbench } from "@/components/AIWorkbench";
+import type { ComponentProps } from "react";
 import type { BrandSlug } from "@/lib/types";
 
 vi.mock("next/link", () => ({
-  default: ({ href, children, ...props }: React.ComponentProps<"a">) => (
+  default: ({ href, children, ...props }: ComponentProps<"a">) => (
     <a href={href} {...props}>{children}</a>
   ),
 }));
