@@ -179,7 +179,7 @@ before Java becomes the reader authority. Failed deliveries use bounded
 retry/backoff and dead-letter after eight attempts.
 
 Flyway V8 creates and seeds `PublicationCacheEpoch`; V9 adds non-null frozen author/byline snapshots to every revision and backfills legacy rows from their current Author profile. Neither worker should be
-enabled until V1–V8 have been adopted and the service has a verified database
+enabled until V1–V9 have been adopted and the service has a verified database
 connection. Local tests call the workers directly against disposable
 PostgreSQL fixtures; they do not imply that a worker has been deployed.
 
@@ -229,3 +229,17 @@ revision. Existing legacy revision rows use the current Author profile as a
 migration-time backfill; this is explicitly not claimed to be a historical
 reconstruction. The immutable trigger is disabled only around the one-time
 backfill and re-enabled before the migration commits.
+
+
+## Latest CI verification — 7 December 2026
+
+Java CI run [47850550360](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47850550360)
+passed the H2/unit and PostgreSQL-enabled phases. PostgreSQL reported
+**83 tests, zero failures, zero errors and zero skips**, including create-draft,
+revision-save, workflow commands, scheduler/outbox workers, public reader
+service and HTTP controller, V1–V9 clean migration and synthetic legacy upgrade,
+and service-token authentication/replay checks.
+
+This verifies the implementation against disposable PostgreSQL fixtures. It
+does not prove a real populated Prisma database baseline/migration, production
+deployment, backup restore or controlled application cutover.
