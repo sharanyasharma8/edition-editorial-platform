@@ -15,7 +15,7 @@ The repository-root `render.yaml` Blueprint creates exactly one Render web servi
 | AI mode | Deterministic in-app demo |
 | Other services | None |
 
-The deployment deliberately avoids Render Postgres (free databases expire after 30 days), Render Key Value (free data is not persisted across restarts), background workers, cron jobs, and persistent disks. One free web service also keeps the workspace's 750 monthly Free instance hours focused on the website.
+The deployment deliberately avoids Render Postgres (free databases expire after 30 days), Render Key Value (free data is not persisted across restarts), background workers, cron jobs, and persistent disks. One free web service also keeps the workspace's 750 monthly Free instance hours focused on the website. Because this process runs with `NODE_ENV=production` and has no database, demo authentication is denied rather than enabled as a production exception.
 
 ## Deploy from GitHub
 
@@ -23,19 +23,19 @@ The deployment deliberately avoids Render Postgres (free databases expire after 
 2. Sign in to [Render](https://render.com/).
 3. In the Dashboard, select **New → Blueprint** and connect the GitHub repository `sharanyasharma8/edition-editorial-platform`.
 4. Choose the branch containing `render.yaml`. Render reads the Blueprint and shows the single service it will create. Confirm it is named `edition-editorial-platform`, in **Singapore**, on the **Free** plan. It must not create a database, Key Value store, worker, or cron service.
-5. When Render prompts for Blueprint values, provide unique, long values for `DEMO_EDITOR_PASSWORD` and `DEMO_AUTHOR_PASSWORD`. Keep them private. The account emails are `editor@edition.studio` and `author@edition.studio`. Render generates `SESSION_SECRET`.
+5. Render generates `SESSION_SECRET`. No demo editor or author passwords are configured. Production demo authentication is intentionally disabled, and this Free profile has no database-backed user store.
 6. Review and deploy the Blueprint. The build installs Node dependencies, builds Next.js, and copies `.next/static` and `public` into the standalone runtime. The service starts with `node .next/standalone/server.js`.
 7. Open the `onrender.com` URL shown on the Render service page. The Blueprint maps Render's generated `RENDER_EXTERNAL_URL` to `NEXT_PUBLIC_SITE_URL`, which is used for metadata and same-origin mutation checks.
-8. Verify `/api/health` returns HTTP 200 and reports the `render-free-demo` profile. Sign in to the Studio using the private credentials you supplied.
+8. Verify `/api/health` returns HTTP 200 and reports the `render-free-demo` profile. The public Render profile is reader-facing only: Studio login is intentionally unavailable. Do not enable demo credentials or use local JSON writes for editorial accounts.
 
 Render automatically deploys later commits to the linked branch according to the service's deploy settings. Review deploy logs after each release.
 
 ## What works in this profile
 
 - Public THE EDIT and FORM publication routes and the checked-in sample articles.
-- Studio login through the configured demo editor/author accounts.
+- No editorial login or CMS write access. Production demo authentication is disabled; the Free profile is for public reader pages only.
 - Deterministic AI helper responses generated inside the Next.js app; no OpenAI key is needed.
-- The local JSON content repository and local media upload handler while the service process is running.
+- Checked-in sample content and static media. The local JSON repository remains a development/demo convenience, not a production editorial store.
 
 The health endpoint intentionally marks database, Redis, and the separate AI service as skipped dependencies for this profile. This is not a health-check bypass for a broken configured dependency: if a configured database, Redis service, or AI service fails, the health check fails.
 
