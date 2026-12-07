@@ -13,9 +13,9 @@ Each publication has its own identity while sharing the same Next.js application
 
 ## Project status
 
-EDITION is deployed as a **Render Free portfolio demo** at the URL above. The Render dashboard showed the service as **Live** on commit `254396c`, and the owner-provided `/api/health` response reported `status: ok` with the `render-free-demo` profile on 1 December 2026. This confirms the service started and its app health endpoint responded. The response separately lists `database`, `redis`, and `ai-service` under `skippedDependencies`; those optional services are not provisioned in this Free profile. Reader-page smoke testing remains to be completed. The public Render Free profile is intentionally reader-only: production demo login is disabled, no editor/author credentials are deployed, and there is no database-backed user store in that profile.
+EDITION is deployed as a **Render Free portfolio demo** at the URL above. The Render dashboard showed the service as **Live** on commit `254396c`, and the owner-provided `/api/health` response reported `status: ok` with the `render-free-demo` profile on 1 December 2026. This confirms the service started and its app health endpoint responded. The response separately lists `database`, `redis`, and `ai-service` under `skippedDependencies`; those optional services are not provisioned in this Free profile. Reader-page smoke testing remains to be completed. The Render Free profile is a resettable editorial demo: the Blueprint accepts private editor/author passwords, but it does not provision a database, Redis, background workers or durable storage. The owner-verified deployment is on the PR #3 branch; its reader and Studio sign-in/write paths still need a fresh smoke test.
 
-This profile serves checked-in sample content and deterministic in-app AI responses. It does not provision a database, Redis, a separate AI service, a background worker, scheduled publishing, or persistent disk. Production demo authentication is disabled and local JSON writes fail closed, so the public service is a reader-facing preview, not a usable editorial CMS or a production publication.
+This profile serves checked-in sample content and deterministic in-app AI responses. It does not provision a database, Redis, a separate AI service, a background worker, scheduled publishing, or persistent disk. Demo login is enabled only for the explicit Render Free profile through `RENDER_FREE_DEMO=true` and `ENABLE_DEMO_AUTH=true`; its editor/author passwords are private Blueprint sync values. CMS edits and media uploads use ephemeral local storage and may disappear after restart or redeploy. This is a portfolio demo, not a production publication.
 
 - [Render deployment guide](./docs/RENDER_DEPLOYMENT.md)
 - [QA status and verification evidence](./docs/QA_STATUS.md)
@@ -122,7 +122,7 @@ Copy-Item .env.example .env.local
 Edit `.env.local` before starting the app:
 
 - Set `SESSION_SECRET` to a long, random value.
-- Demo login is enabled automatically only when `NODE_ENV` is not `production`. There is no production override.
+- Local demo login is available outside production. Production demo login is rejected unless both `RENDER_FREE_DEMO=true` and `ENABLE_DEMO_AUTH=true` identify the isolated Render Free portfolio profile.
 - Keep `EDITION_USE_DB=false` for the local JSON demo.
 - Keep `AI_PROVIDER=demo` for deterministic AI suggestions.
 
@@ -144,7 +144,7 @@ The example environment file contains these local-only defaults:
 | Editor | `editor@edition.studio` | `edition-demo-pass` |
 | Author | `author@edition.studio` | `author-demo-pass` |
 
-You can replace the local email addresses and passwords with `DEMO_EDITOR_EMAIL`, `DEMO_EDITOR_PASSWORD`, `DEMO_AUTHOR_EMAIL`, and `DEMO_AUTHOR_PASSWORD`. These demo identities are rejected in production regardless of configuration. The Render Free Blueprint does not create public editor or author credentials.
+You can replace the local email addresses and passwords with `DEMO_EDITOR_EMAIL`, `DEMO_EDITOR_PASSWORD`, `DEMO_AUTHOR_EMAIL`, and `DEMO_AUTHOR_PASSWORD`. These are development defaults only. The Render Blueprint asks for separate unique editor and author passwords as private sync values; it does not store them in source control. Do not reuse local demo passwords.
 
 ### Optional: run the full Docker Compose stack
 
@@ -205,7 +205,7 @@ The repository-root [`render.yaml`](./render.yaml) is a Render Blueprint. It def
 | Region | Singapore |
 | Plan | Free |
 | Health check | `/api/health` |
-| Content mode | Checked-in sample content; reader-facing preview |
+| Content mode | Local JSON demo repository; ephemeral CMS writes |
 | AI mode | Deterministic in-app demo |
 | Additional services | None |
 
@@ -215,7 +215,7 @@ To create another deployment:
 2. Select **New → Blueprint** and connect this GitHub repository.
 3. Select the branch containing `render.yaml` (currently `deploy/edition-production-readiness`).
 4. Review the Blueprint. It should create exactly one Singapore-region Free web service—no database, Key Value store, worker, cron job, or persistent disk.
-5. Render generates `SESSION_SECRET`. The Blueprint does not configure editor/author credentials. Production demo authentication is disabled; the Free service is a public reader preview, not an authenticated Studio deployment.
+5. Render generates `SESSION_SECRET`. Supply unique editor and author passwords when prompted for the private `DEMO_EDITOR_PASSWORD` and `DEMO_AUTHOR_PASSWORD` sync values. The account emails are `editor@edition.studio` and `author@edition.studio`. Keep those passwords private; they are never committed.
 6. Apply the Blueprint and follow the build/deploy logs in the Render dashboard.
 7. When the service shows **Live**, open its `onrender.com` URL and check `/api/health`. The health endpoint should return HTTP 200 and identify the `render-free-demo` profile.
 
@@ -229,7 +229,7 @@ Render Free is intended for hobby projects, previews, and experimentation—not 
 
 - Free web services spin down after **15 minutes without inbound traffic**. The next request wakes the service, typically in about a minute.
 - Render includes **750 Free instance hours per workspace per calendar month**. Other Free services in the same workspace use the same allowance.
-- The filesystem is ephemeral and not durable. The current branch's Render profile has no public Studio login or configured editor/author credentials; do not use it for editorial data or uploads.
+- The filesystem is ephemeral. CMS edits, article revisions and media uploads may be lost after spin-down, restart or redeploy; use sample content only and treat all writes as disposable.
 - Free Render Postgres expires after 30 days; this Blueprint does not create a database.
 - There is no persistent disk, Redis, background worker, or scheduled-publishing process in this profile. Scheduled stories will not publish automatically.
 - Render can restart Free services at any time. Do not use the demo for real customer accounts or important editorial data.
@@ -303,18 +303,8 @@ Useful development commands:
 
 ### Latest recorded CI verification
 
-GitHub Actions run [#46654733256](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46654733256) passed **all seven jobs** on commit `254396c13e7567838851f897bbdba09654bcb9e4`:
-
-1. Web quality, unit tests, and Next.js production build.
-2. FastAPI contract tests and deterministic AI evaluation.
-3. Storybook production build.
-4. Docker Compose integration smoke test.
-5. Render Blueprint and Free-service boundary validation.
-6. PostgreSQL-backed Playwright browser tests.
-7. Lighthouse lab measurements.
-
-This CI run verifies the repository's automated checks; it does not verify the availability, runtime behaviour, or persistence of a particular Render deployment. After deployment, complete the smoke checks in [the QA status log](./docs/QA_STATUS.md).
-
+The Java/Flyway foundation and full application pipeline are tracked separately. See [the QA status log](./docs/QA_STATUS.md) for exact commit-level results, including the PostgreSQL-enabled Java run, the previous seed-configuration failures, and the rerun after the seed environment correction. A passed Java workflow does not establish a successful Next.js/Compose/browser deployment.
+ 
 ## Editorial content and data notes
 
 - New stories require an approved hero-image URL, meaningful alt text, and image credit.
