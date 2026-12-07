@@ -238,74 +238,59 @@ See [Render's official Free instance documentation](https://render.com/docs/free
 
 ## Java editorial migration foundation
 
-The Java 21 / Spring Boot 4.2 service is present on the staged Edition 2.0
-branch. The original Java/Flyway foundation (V1–V7) is merged into `main`;
-PR #5 extends that foundation with V8–V9, transactional Java article creation
-and workflow commands, leased background workers, server-side session
-revocation and a public immutable reader API. **PR #5 is open and ready for
-review, but is not merged or deployed.**
+The Java 21 / Spring Boot 4.2 service and its Edition 2.0 extension are
+**merged into `main`** through PR [#5](https://github.com/sharanyasharma8/edition-editorial-platform/pull/5).
+Flyway V1–V9 preserve legacy TEXT identifiers and add tenancy, immutable
+article revisions and byline snapshots, workflow/audit/outbox data,
+scheduled-publication jobs, one-use BFF token nonces and publication cache
+epochs.
 
-The branch now contains:
+The merged Java service contains:
+- Transactional draft creation and immutable revision saves with explicit
+  membership/assignment checks, optimistic versions, idempotency, hashes,
+  audit and outbox records.
+- Database-backed submit/review/approve/reject/publish/schedule/cancel/
+  unpublish/archive/restore workflow commands. Publishing and scheduling
+  require explicit human approval for the exact current revision.
+- Opt-in leased scheduler and idempotent outbox workers. They remain disabled
+  until a durable Java deployment and V1–V9 database adoption are verified.
+- Public reader endpoints that return only the immutable revision referenced
+  by `Article.publishedRevisionId`, including frozen byline details and the
+  publication cache epoch.
+- Optional PostgreSQL-backed browser-session revocation and re-login
+  rotation. This remains disabled by default and requires `EDITION_USE_DB=true`.
 
-- **Create draft:** checks active organization/publication membership, enforces
-  publication-scoped slug uniqueness, creates an account-backed author profile
-  without guessing legacy identities, and writes the article, first immutable
-  revision, author assignment (for author-created stories), audit/outbox event
-  and idempotency response in one PostgreSQL transaction.
-- **Workflow:** database-backed submit-for-review, request changes, approve,
-  reject, publish-now, schedule, cancel-schedule, unpublish, archive and restore
-  commands. Publish/schedule require an explicit current human approval for the
-  exact immutable revision. The current article aggregate version and target
-  revision are checked under locks.
-- **Workers:** opt-in scheduler and transactional outbox consumers. The
-  scheduler leases due jobs and publishes only the exact current, scheduled
-  and human-approved revision; invalid jobs go to manual review. The outbox
-  consumer advances a durable publication cache epoch exactly once per event.
-- **Sessions:** optional PostgreSQL-backed session IDs, expiry/revocation
-  checks and logout revocation. Same-user re-login revokes/rotates the prior
-  browser session. This feature is disabled by default and requires
-  `EDITION_USE_DB=true`.
-- **Reader:** public list/detail API reads exclusively from
-  `Article.publishedRevisionId` and returns immutable article content, frozen
-  byline snapshots and the publication cache epoch. A server-only Next.js
-  GraphQL/article adapter is behind `EDITION_JAVA_READER_ENABLED=true`, which
-  is disabled by default and fails closed rather than falling back to Prisma.
+**The active application has not been cut over.** THE EDIT and FORM continue
+to use the existing Next.js/GraphQL/Studio experience. The current CMS
+create/edit/publish, media, contributor and taxonomy routes remain on
+Next.js/Prisma. The Java command BFF clients exist but are not wired into
+those routes. The Java reader adapter is gated by
+`EDITION_JAVA_READER_ENABLED=false` by default. There are no dual writes,
+and Java is not deployed as the active writer or reader.
 
-Flyway V1–V9 preserves legacy TEXT identifiers. V8 seeds publication cache
-epochs and creates a trigger for publications inserted after migration. V9
-adds required author name, slug, role, bio and avatar snapshots to immutable
-revisions. Legacy bylines are backfilled from each current Author profile;
-this is a migration-time reconstruction, not recovered historical byline
-evidence.
+### Verified Edition 2.0 CI
 
-The BFF helpers and private Java command endpoints are implemented, but the
-existing CMS create/edit/publish routes are deliberately still on Prisma.
-The Java reader adapter is implemented but not enabled. There are no dual
-writes, and THE EDIT and FORM continue to use the existing Next.js reader and
-Studio paths on the current Render Free demo.
+[Java/PostgreSQL run 47852186761](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761)
+passed **83 tests with zero failures, zero errors and zero skips** in the
+PostgreSQL-enabled phase, including the V1–V9 clean and synthetic legacy
+migration tests, create/revision/workflow commands, scheduler/outbox workers,
+public reader queries and BFF service-token verification.
 
-### CI evidence and migration boundary
+[Full web run 47852186850](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850)
+passed web typecheck/lint/unit/build, Storybook, Compose, AI contracts,
+Render Blueprint, PostgreSQL browser E2E (**9/9**) and Lighthouse
+(**12 samples**). The PR-only live Render smoke was skipped; the separate
+main-branch run [47823907186](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47823907186)
+verified the live health profile and both THE EDIT and FORM routes.
 
-Java CI run [47850550360](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47850550360)
-passed the PostgreSQL-enabled Maven phase with **83 tests, zero failures,
-zero errors and zero skips**. It includes clean PostgreSQL V1–V9 migration,
-the populated synthetic legacy upgrade, create/revision/workflow transactions,
-scheduler/outbox integration, public reader service/HTTP tests and
-service-token verification.
-
-Full web CI run [47850550136](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47850550136)
-passed web quality/production build, Storybook, Compose integration, AI
-contracts, Render Blueprint, PostgreSQL browser E2E (**9/9**) and Lighthouse
-(**12 samples**). All Lighthouse samples scored 100 Performance, Best
-Practices and SEO; homepage Accessibility was 98 and article Accessibility
-was 100. The PR-specific live Render smoke was skipped; the merged-main
-public health plus THE EDIT/FORM smoke remains separately verified.
-
-
-**Migration evidence is synthetic, not production-data evidence.** No real
-populated Prisma database has been baselined or migrated, no real
-source/target checksum report or restore rehearsal exists, and the Java
-service has not been deployed as the active writer or reader.
+**These results use disposable CI databases.** No real populated Prisma
+database has been baselined or migrated, no real source/target reconciliation
+or restore rehearsal has been completed, and no Java production deployment
+or reader/writer cutover has occurred. Keep
+`EDITION_JAVA_READER_ENABLED=false` and `EDITION_WORKERS_ENABLED=false`
+until those operational gates are complete. See
+[QA status](./docs/QA_STATUS.md), [ADR 0004](./docs/decisions/0004-java-editorial-domain-ownership.md)
+and the [database migration guide](./docs/DATABASE_MIGRATION.md).
 
 Run the Java module from the repository root:
 
@@ -320,12 +305,6 @@ To include PostgreSQL integration tests, configure
 ```bash
 mvn -B -ntp -f services/editorial-api/pom.xml -Dedition.postgres.integration=true verify
 ```
-
-See [the database migration guide](./docs/DATABASE_MIGRATION.md) for the
-baseline, reconciliation, backup/restore and rollback procedures. The
-Java workers and reader must remain disabled until V1–V9 are adopted on the
-target database and the Java deployment, cache invalidation and data
-reconciliation have been independently verified.
 
 ## Quality checks
 
