@@ -1,7 +1,7 @@
 # EDITION architecture
 
 **Architecture target:** one shared editorial platform with distinct publication identities.
-**Current release state:** Next.js/Prisma remains the active application and sole production writer. Java/Spring Boot now contains Flyway V1–V6, internal workflow/timezone/content policies and a transactional draft-revision command service, but those commands are not exposed over HTTP and are not called by Next.js. Java is not deployed as an editorial owner.
+**Current release state:** Next.js/Prisma remains the active application and sole production writer. Java/Spring Boot contains Flyway V1–V7, workflow/timezone/content policies, a PostgreSQL transactional draft-revision command, a private signed-BFF revision endpoint and a server-only Next.js client. The endpoint/client are not wired into the existing CMS routes or editor UI, and Java is not deployed as an editorial owner.
 
 ## Product boundary
 
@@ -29,11 +29,11 @@ flowchart TB
   REST --> AI[FastAPI editorial assistant]
   AI --> Corpus[(Small checked-in approved-source corpus)]
   AI --> Provider[Optional consent-gated external provider]
-  Next -. operational probes only .-> Java[Spring Boot 4.2 bootstrap]
-  Java -. no editorial reads or writes yet .-> PG
+  Next -->|short-lived signed BFF token| Java[Spring Boot 4.2 private revision command]
+  Java --> PG
 ```
 
-This is a transition topology, not the final ownership model. Prisma remains the only active application writer. Java exposes only health/info endpoints; the new revision-save service is an internal Java bean with no HTTP route or BFF client. Flyway is disabled by default, and no editor command is dual-written.
+This is a transition topology, not the final ownership model. Prisma remains the only active application writer. Java exposes health/info/Actuator endpoints and one private BFF-authenticated draft-revision command. The Next.js server-only BFF client derives its subject from the existing session, but existing editor routes do not call it. Flyway is disabled by default, and no editor command is dual-written.
 
 ## Target runtime topology
 
@@ -74,8 +74,8 @@ The target uses a Java modular monolith, not a set of independently deployed bus
 ## Controlled persistence migration
 
 1. **Preserve the existing app.** The current Prisma schema and migrations remain active while Java bootstrap is read-only.
-2. **Adopt the legacy schema.** Flyway V1 creates the effective six-table Prisma schema on an empty database. A populated Prisma database must be explicitly baselined at version 1 only after backup and schema preflight; V2–V6 are then applied as reviewed additive migrations.
-3. **Expand schema.** V2–V6 add organization/publication membership, explicit author assignments, immutable complete revisions and pointers, workflow/read-projection separation, optimistic concurrency, idempotency keys, timezone-aware scheduling, audit, durable job leases and transactional outbox. Clean-install and synthetic populated-fixture paths are CI-tested; no real database has been baselined.
+2. **Adopt the legacy schema.** Flyway V1 creates the effective six-table Prisma schema on an empty database. A populated Prisma database must be explicitly baselined at version 1 only after backup and schema preflight; V2–V7 are then applied as reviewed additive migrations.
+3. **Expand schema.** V2–V7 add organization/publication membership, explicit author assignments, immutable complete revisions and pointers, workflow/read-projection separation, optimistic concurrency, idempotency keys, timezone-aware scheduling, audit, durable job leases, transactional outbox and one-time service-request nonce storage. Clean-install and synthetic populated-fixture paths are CI-tested; no real database has been baselined.
 4. **Implement Java parity.** Build API contracts, authorization and transaction rules against the legacy identifiers and content shape. Keep a single active writer; compare behavior with read-only tests rather than shadow writes.
 5. **Cut over once.** Route all editorial commands and scheduled processing through Java; disable Prisma writes and Prisma migrations in the same controlled release.
 6. **Retire legacy persistence.** Remove Prisma persistence only after migration reconciliation, security, failure recovery and end-to-end parity are independently verified.
@@ -111,19 +111,19 @@ Current behavior:
 - Cookie-authenticated mutations perform same-origin checks; login and assistant operations use rate limits.
 - The active Next.js model still uses global AUTHOR/EDITOR/ADMIN roles and legacy story ownership; its stateless JWT has no server-side revocation record.
 - V2 adds OrganizationMembership and PublicationMembership, V3 adds explicit ArticleContributorAssignment, V6 requires assignments to reference a publication membership, and V2 adds a UserSession revocation store. These schema additions are not connected to the Next.js login/session path.
-- The Java draft-save command loads and locks the user's active organization/publication memberships and, for authors, an explicit article assignment. `VerifiedEditorialActor` is an internal principal type only; a trusted short-lived service-token filter and HTTP authentication adapter are not yet implemented.
+- The Java draft-save command loads and locks the user's active organization/publication memberships and, for authors, an explicit article assignment. The internal filter verifies a short-lived HS256 BFF service token (issuer, audience, scope, subject, issue/expiry and one-use `jti`) before creating `VerifiedEditorialActor`. The existing Next.js BFF helper signs this assertion, but current CMS routes are not wired to call it. The legacy session lifecycle still has no server-side revocation integration.
 
 Target behavior:
 - Browser session remains a protected web-edge concern, but Java must authenticate a short-lived server-to-server request.
 - Java derives the user, organization and publication permissions from trusted persisted membership, never client-supplied IDs/roles.
 - Java authorizes every read and command by publication.
-- Session revocation, token audience/expiry/replay protection, CSRF continuity and legacy scrypt hash compatibility are prerequisites for command cutover.
+- Session revocation, CSRF continuity and legacy scrypt hash compatibility remain prerequisites for command cutover. The private Java service-token audience/expiry/replay boundary is implemented and CI-tested.
 
 ## Editorial consistency target
 
 The V2 schema has exact current, approved, scheduled and published revision pointers; full immutable ArticleRevision rows; workflow approval provenance; optimistic aggregate versions; scheduled-job leases; append-only audit; transactional outbox and idempotency records. The Java pure workflow policy requires exact current-revision approval for publishing/scheduling and scheduler identity for a due publication. The timezone resolver rejects daylight-saving gaps and requires an explicit offset for overlaps.
 
-The internal `ArticleRevisionCommandService` saves draft revisions with an expected aggregate version, publication membership and assignment checks, deterministic content hashing, idempotency, and one transaction for revision content, article working pointer, audit and outbox. It preserves the legacy published reader projection while a draft is edited. These Java commands are not exposed through HTTP; review/publish/schedule state-changing database commands, scheduler/outbox consumers and public reads from published revision pointers are not yet implemented. See [the security threat model](./SECURITY_THREAT_MODEL.md) and [operations runbook](./OPERATIONS_RUNBOOK.md).
+The internal `ArticleRevisionCommandService` saves draft revisions with an expected aggregate version, publication membership and assignment checks, deterministic content hashing, idempotency, and one transaction for revision content, article working pointer, audit and outbox. It preserves the legacy published reader projection while a draft is edited. This single command is exposed through the signed private BFF endpoint and described by OpenAPI 3.1; the Next.js helper is not yet wired into existing CMS routes. Review/publish/schedule state-changing database commands, scheduler/outbox consumers and public reads from published revision pointers are not yet implemented. See [the security threat model](./SECURITY_THREAT_MODEL.md) and [operations runbook](./OPERATIONS_RUNBOOK.md).
 
 ## AI trust boundary
 
