@@ -146,7 +146,7 @@ export async function POST(request: Request) {
   const filename = `${id}${extension}`;
   const bucket = process.env.S3_MEDIA_BUCKET;
   const baseUrl = process.env.MEDIA_BASE_URL?.replace(/\/$/, "");
-  if (process.env.NODE_ENV === "production" && process.env.EDITION_USE_DB === "true" && !bucket) {
+  if (process.env.NODE_ENV === "production" && process.env.RENDER_EXTERNAL_URL && process.env.EDITION_USE_DB === "true" && !bucket) {
     return NextResponse.json({
       error: "Persistent object storage is required for uploads in the database-backed deployment.",
     }, { status: 503 });
