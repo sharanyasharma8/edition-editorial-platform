@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type Prisma as PrismaTypes } from "@prisma/client";
 
 type EntityName = "Publication" | "User" | "Author" | "Article" | "ArticleVersion" | "MediaAsset";
 
@@ -47,76 +47,84 @@ function summariseRows(rows: unknown[]): EntitySummary {
   return { rows: rows.length, sha256: digest };
 }
 
+/**
+ * Read every entity and relationship count in one PostgreSQL repeatable-read
+ * transaction so concurrent writes cannot produce a mixed-time reconciliation.
+ * The report contains counts and digests only; raw records and password hashes
+ * are never written to disk or printed.
+ */
 async function buildReport(): Promise<ReconciliationReport> {
-  const [
-    publications,
-    users,
-    authors,
-    articles,
-    versions,
-    mediaAssets,
-    relationshipRows,
-  ] = await Promise.all([
-    prisma.publication.findMany({ orderBy: { id: "asc" } }),
-    prisma.user.findMany({ orderBy: { id: "asc" } }),
-    prisma.author.findMany({ orderBy: { id: "asc" } }),
-    prisma.article.findMany({ orderBy: { id: "asc" } }),
-    prisma.articleVersion.findMany({ orderBy: { id: "asc" } }),
-    prisma.mediaAsset.findMany({ orderBy: { id: "asc" } }),
-    prisma.$queryRaw<Array<{
-      articlesWithoutPublication: bigint;
-      articlesWithoutAuthor: bigint;
-      versionsWithoutArticle: bigint;
-      missingLocalHeroAssetRows: bigint;
-      articlesWithMissingLocalGalleryAssetRows: bigint;
-    }>>`
-      SELECT
-        (SELECT COUNT(*) FROM "Article" a
-          LEFT JOIN "Publication" p ON p."id" = a."publicationId"
-          WHERE p."id" IS NULL) AS "articlesWithoutPublication",
-        (SELECT COUNT(*) FROM "Article" a
-          LEFT JOIN "Author" au ON au."id" = a."authorId"
-          WHERE au."id" IS NULL) AS "articlesWithoutAuthor",
-        (SELECT COUNT(*) FROM "ArticleVersion" v
-          LEFT JOIN "Article" a ON a."id" = v."articleId"
-          WHERE a."id" IS NULL) AS "versionsWithoutArticle",
-        (SELECT COUNT(*) FROM "Article" a
-          WHERE a."heroImage" LIKE '/api/media/%'
-            AND NOT EXISTS (
-              SELECT 1 FROM "MediaAsset" m WHERE m."url" = a."heroImage"
-            )) AS "missingLocalHeroAssetRows",
-        (SELECT COUNT(*) FROM "Article" a
-          WHERE EXISTS (
-            SELECT 1
-            FROM jsonb_array_elements(COALESCE(a."galleryImages", '[]'::jsonb)) AS image
-            WHERE image->>'src' LIKE '/api/media/%'
+  return prisma.$transaction(async (tx) => {
+    const [
+      publications,
+      users,
+      authors,
+      articles,
+      versions,
+      mediaAssets,
+      relationshipRows,
+    ] = await Promise.all([
+      tx.publication.findMany({ orderBy: { id: "asc" } }),
+      tx.user.findMany({ orderBy: { id: "asc" } }),
+      tx.author.findMany({ orderBy: { id: "asc" } }),
+      tx.article.findMany({ orderBy: { id: "asc" } }),
+      tx.articleVersion.findMany({ orderBy: { id: "asc" } }),
+      tx.mediaAsset.findMany({ orderBy: { id: "asc" } }),
+      tx.$queryRaw<Array<{
+        articlesWithoutPublication: bigint;
+        articlesWithoutAuthor: bigint;
+        versionsWithoutArticle: bigint;
+        missingLocalHeroAssetRows: bigint;
+        articlesWithMissingLocalGalleryAssetRows: bigint;
+      }>>`
+        SELECT
+          (SELECT COUNT(*) FROM "Article" a
+            LEFT JOIN "Publication" p ON p."id" = a."publicationId"
+            WHERE p."id" IS NULL) AS "articlesWithoutPublication",
+          (SELECT COUNT(*) FROM "Article" a
+            LEFT JOIN "Author" au ON au."id" = a."authorId"
+            WHERE au."id" IS NULL) AS "articlesWithoutAuthor",
+          (SELECT COUNT(*) FROM "ArticleVersion" v
+            LEFT JOIN "Article" a ON a."id" = v."articleId"
+            WHERE a."id" IS NULL) AS "versionsWithoutArticle",
+          (SELECT COUNT(*) FROM "Article" a
+            WHERE a."heroImage" LIKE '/api/media/%'
               AND NOT EXISTS (
-                SELECT 1 FROM "MediaAsset" m WHERE m."url" = image->>'src'
-              )
-          )) AS "articlesWithMissingLocalGalleryAssetRows"
-    `,
-  ]);
+                SELECT 1 FROM "MediaAsset" m WHERE m."url" = a."heroImage"
+              )) AS "missingLocalHeroAssetRows",
+          (SELECT COUNT(*) FROM "Article" a
+            WHERE EXISTS (
+              SELECT 1
+              FROM jsonb_array_elements(COALESCE(a."galleryImages", '[]'::jsonb)) AS image
+              WHERE image->>'src' LIKE '/api/media/%'
+                AND NOT EXISTS (
+                  SELECT 1 FROM "MediaAsset" m WHERE m."url" = image->>'src'
+                )
+            )) AS "articlesWithMissingLocalGalleryAssetRows"
+      `,
+    ]);
 
-  const relationship = relationshipRows[0];
-  return {
-    schema: "edition-prisma-legacy-v1",
-    generatedAt: new Date().toISOString(),
-    entities: {
-      Publication: summariseRows(publications),
-      User: summariseRows(users),
-      Author: summariseRows(authors),
-      Article: summariseRows(articles),
-      ArticleVersion: summariseRows(versions),
-      MediaAsset: summariseRows(mediaAssets),
-    },
-    relationships: {
-      articlesWithoutPublication: Number(relationship.articlesWithoutPublication),
-      articlesWithoutAuthor: Number(relationship.articlesWithoutAuthor),
-      versionsWithoutArticle: Number(relationship.versionsWithoutArticle),
-      missingLocalHeroAssetRows: Number(relationship.missingLocalHeroAssetRows),
-      articlesWithMissingLocalGalleryAssetRows: Number(relationship.articlesWithMissingLocalGalleryAssetRows),
-    },
-  };
+    const relationship = relationshipRows[0];
+    return {
+      schema: "edition-prisma-legacy-v1",
+      generatedAt: new Date().toISOString(),
+      entities: {
+        Publication: summariseRows(publications),
+        User: summariseRows(users),
+        Author: summariseRows(authors),
+        Article: summariseRows(articles),
+        ArticleVersion: summariseRows(versions),
+        MediaAsset: summariseRows(mediaAssets),
+      },
+      relationships: {
+        articlesWithoutPublication: Number(relationship.articlesWithoutPublication),
+        articlesWithoutAuthor: Number(relationship.articlesWithoutAuthor),
+        versionsWithoutArticle: Number(relationship.versionsWithoutArticle),
+        missingLocalHeroAssetRows: Number(relationship.missingLocalHeroAssetRows),
+        articlesWithMissingLocalGalleryAssetRows: Number(relationship.articlesWithMissingLocalGalleryAssetRows),
+      },
+    };
+  }, { isolationLevel: "RepeatableRead" satisfies PrismaTypes.TransactionIsolationLevel });
 }
 
 function compareReports(
