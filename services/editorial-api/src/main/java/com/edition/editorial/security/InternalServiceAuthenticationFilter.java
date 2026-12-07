@@ -24,7 +24,7 @@ import com.edition.editorial.api.ApiErrorResponse;
 @Component
 public class InternalServiceAuthenticationFilter extends OncePerRequestFilter {
 
-    public static final String ACTOR_ATTRIBUTE = VerifiedEditorialActor.class.getName();
+    public static final String ACTOR_ATTRIBUTE = "com.edition.editorial.commands.VerifiedEditorialActor";
 
     private final InternalServiceTokenVerifier verifier;
     private final JdbcTemplate jdbc;
