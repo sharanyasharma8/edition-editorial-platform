@@ -57,7 +57,7 @@ This profile provisions one Render Free Node web service and expects you to supp
 ### Set it up
 
 1. Create a project on the Neon Free plan and create a database for EDITION.
-2. In Neon, open **Connect**, enable connection pooling, and copy the pooled PostgreSQL connection string. Keep the connection string private and ensure it requires TLS (Neon supplies SSL parameters).
+2. In Neon, open **Connect** and copy the **direct (unpooled)** PostgreSQL connection string. Do not select the pooled option or use a hostname containing `-pooler`: this profile uses one `DATABASE_URL` for both Prisma migrations and the long-running Node application. Prisma Migrate requires a direct connection. Keep the URL private and retain Neon's TLS parameters.
 3. In Render, create a Blueprint connected to `sharanyasharma8/edition-editorial-platform`, select branch `main`, and set the Blueprint file path to `render.neon.yaml` rather than `render.yaml`.
 4. When prompted, provide the Neon pooled URL as `DATABASE_URL`. Supply unique passwords of at least 12 characters for `DEMO_EDITOR_PASSWORD` and `DEMO_AUTHOR_PASSWORD`; they provision the initial database accounts and are not the hard-coded demo-auth path.
 5. Review that the planned service is named `edition-editorial-platform-neon`, uses the **Free** plan, and does not create any database, Redis, worker, or cron resource on Render. Then deploy.
