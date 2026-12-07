@@ -88,6 +88,19 @@ class InternalServiceTokenVerifierTest {
                         .isEqualTo(ServiceTokenErrorCode.SERVICE_AUTH_NOT_CONFIGURED));
     }
 
+    @Test
+    void rejectsOutOfRangeAndNonIntegralNumericTimeClaims() throws Exception {
+        Instant now = Instant.now();
+
+        Map<String, Object> outOfRange = claims(now, now.plusSeconds(45));
+        outOfRange.put("iat", Long.MAX_VALUE);
+        assertInvalid(verifier(), token(outOfRange, SECRET));
+
+        Map<String, Object> fractional = claims(now, now.plusSeconds(45));
+        fractional.put("exp", now.plusSeconds(45).getEpochSecond() + 0.5d);
+        assertInvalid(verifier(), token(fractional, SECRET));
+    }
+
     private InternalServiceTokenVerifier verifier() {
         return new InternalServiceTokenVerifier(mapper, Base64.getEncoder().encodeToString(SECRET));
     }
