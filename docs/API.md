@@ -54,11 +54,15 @@ The Java module retains separate operational endpoints and private BFF-only revi
 | GET | `/v1/info` | Public operational endpoint | Non-sensitive service metadata |
 | GET | `/actuator/health/liveness` | Public probe | Process liveness |
 | GET | `/actuator/health/readiness` | Public probe | Configured dependency readiness |
+| POST | `/internal/v1/publications/:publicationId/articles` | Single-use signed server-to-server BFF token | Create an unpublished draft and its first immutable revision |
 | POST | `/internal/v1/publications/:publicationId/articles/:articleId/revisions` | Single-use signed server-to-server BFF token | Save one complete immutable draft revision |
+| POST | `/internal/v1/publications/:publicationId/articles/:articleId/workflow` | Single-use signed server-to-server BFF token | Submit, review, approve/reject, publish, schedule/cancel, unpublish, archive or restore |
+| GET | `/public/v1/publications/:publicationSlug/articles` | Public read-only | List exact immutable published revisions |
+| GET | `/public/v1/publications/:publicationSlug/articles/:articleSlug` | Public read-only | Read one exact immutable published revision |
 
 The private endpoint is protected by an HS256 service token with exact issuer/audience/scope validation, a maximum 60-second lifetime and a unique `jti` persisted once in PostgreSQL. The subject comes from the verified signature only. Java loads the publication's organization and checks active organization/publication membership and the author's explicit article assignment from PostgreSQL; browser-supplied user IDs, roles and organization IDs are not trusted.
 
-The server-only Next.js helper is `src/lib/java-editorial-client.ts`. It calls `getSession()` internally, creates a 45-second service token, requires HTTPS outside local development, and uses no-store requests with redirects disabled and a timeout. Its generated types come from the OpenAPI contract through `npm run generate:editorial-api`.
+The server-only Next.js helpers in `src/lib/java-editorial-client.ts` call `getSession()` internally, derive the actor from that session, create short-lived single-use service tokens, require HTTPS outside local development, and use no-store requests with redirects disabled and a timeout. Their generated request/response types come from the OpenAPI contract through `npm run generate:editorial-api`. They are implemented but are not yet wired into the existing browser-facing CMS routes.
 
 The helper is not yet called by the existing CMS routes or editor UI. Next.js/Prisma remains the sole active writer and the existing GraphQL/read/search paths remain on Prisma. Do not enable both writers.
 
