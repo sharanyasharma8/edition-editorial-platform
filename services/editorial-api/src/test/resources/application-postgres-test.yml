@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: ${EDITION_DATABASE_URL}
+    username: ${EDITION_DATABASE_USERNAME}
+    password: ${EDITION_DATABASE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+    clean-disabled: true
