@@ -95,6 +95,7 @@ async function consumePostgresRateLimit(
       return rows[0];
     });
 
+    if (!bucket) throw new Error("PostgreSQL did not return a rate-limit bucket.");
     const count = Number(bucket.count);
     const retryAfterSeconds = Math.max(1, Number(bucket.retryAfterSeconds) || windowSeconds);
     return {
