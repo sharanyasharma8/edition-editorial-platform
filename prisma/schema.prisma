@@ -94,6 +94,7 @@ model MediaAsset {
   width       Int?
   height      Int?
   createdAt   DateTime @default(now())
+  data        Bytes?
 }
 
 
