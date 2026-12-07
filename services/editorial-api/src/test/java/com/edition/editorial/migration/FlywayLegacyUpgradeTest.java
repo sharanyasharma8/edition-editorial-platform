@@ -187,6 +187,9 @@ class FlywayLegacyUpgradeTest {
                     WHERE "success" = TRUE AND "version" IN ('1', '2', '3', '4', '5', '6', '7', '8', '9', '10')
                     """ )).isEqualTo(10);
 
+            assertThat(queryLong(jdbc, schema,
+                    "SELECT COUNT(*) FROM \\"RateLimitBucket\\"")).isZero();
+
             // No reliable legacy Author-profile-to-User identity mapping exists.
             // Ownership must be assigned explicitly; migration does not guess.
             assertThat(queryLong(jdbc, schema,
