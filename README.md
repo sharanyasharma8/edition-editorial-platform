@@ -286,6 +286,24 @@ authenticated requests, revokes it at logout, and rotates the previous
 browser session on re-login. The flag remains false in the Render Free demo.
 See [security notes](./docs/SECURITY.md) for its deployment boundary.
 
+
+### Immutable Java reader (opt-in)
+
+The Java API now exposes public list/detail reads from the exact immutable
+`Article.publishedRevisionId` pointer, including frozen author/byline snapshots
+and the durable publication cache epoch. The Next.js GraphQL and article
+repository has a server-only reader client behind
+`EDITION_JAVA_READER_ENABLED=true`. It is disabled by default and requires
+`EDITION_USE_DB=true` plus a configured Java API URL. Java read failures fail
+closed; the application does not silently fall back to a potentially
+inconsistent Prisma result once the switch is enabled.
+
+Do not enable the flag until Flyway V1–V9 have been adopted on the target
+database, the Java service is deployed and healthy, the populated reader
+migration has been reconciled, and public GraphQL/article/search/sitemap
+parity has been verified. The Render Free demo remains on its existing reader
+and stateless local JSON profile.
+
 ## Quality checks
 
 Install dependencies, then run the applicable checks from the repository root:
