@@ -729,21 +729,34 @@ public class EditorialWorkflowCommandService {
         }
         try {
             String json = response instanceof String text
-                    ? text : objectMapper.writeValueAsString(response);
-            WorkflowCommandResult prior = objectMapper.readValue(json, WorkflowCommandResult.class);
+                    ? text : response.toString();
+            Map<?, ?> prior = objectMapper.readValue(json, Map.class);
+            Object version = prior.get("aggregateVersion");
+            Object replayedArticleId = prior.get("articleId");
+            Object status = prior.get("status");
+            Object currentRevisionId = prior.get("currentRevisionId");
+            Object eventType = prior.get("eventType");
+            if (!(version instanceof Number aggregateVersion)
+                    || !(replayedArticleId instanceof String resultArticleId)
+                    || !(status instanceof String resultStatus)
+                    || !(currentRevisionId instanceof String resultCurrentRevision)
+                    || !(eventType instanceof String resultEventType)) {
+                throw violation(WorkflowErrorCode.DATABASE_INVARIANT,
+                        "The stored workflow idempotency response is incomplete.");
+            }
             return new WorkflowCommandResult(
-                    prior.articleId(),
-                    prior.status(),
-                    prior.aggregateVersion(),
-                    prior.currentRevisionId(),
-                    prior.approvedRevisionId(),
-                    prior.scheduledRevisionId(),
-                    prior.publishedRevisionId(),
-                    prior.eventType(),
+                    resultArticleId,
+                    ArticleStatus.valueOf(resultStatus),
+                    aggregateVersion.longValue(),
+                    resultCurrentRevision,
+                    prior.get("approvedRevisionId") instanceof String value ? value : null,
+                    prior.get("scheduledRevisionId") instanceof String value ? value : null,
+                    prior.get("publishedRevisionId") instanceof String value ? value : null,
+                    resultEventType,
                     true);
-        } catch (JacksonException exception) {
+        } catch (JacksonException | IllegalArgumentException exception) {
             throw violation(WorkflowErrorCode.DATABASE_INVARIANT,
-                    "The stored workflow idempotency response could not be read: " + exception.getMessage());
+                    "The stored workflow idempotency response could not be read.");
         }
     }
 
