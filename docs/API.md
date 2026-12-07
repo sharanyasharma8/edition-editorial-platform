@@ -46,7 +46,7 @@ Validation errors use HTTP 400 with a stable `error` message and, where relevant
 
 ## Java editorial API migration boundary
 
-The Java module retains separate operational endpoints and one private BFF-only editorial command. The OpenAPI 3.1 source of truth is `services/editorial-api/src/main/resources/openapi/editorial-api-v1.yaml`.
+The Java module retains separate operational endpoints and private BFF-only revision and editorial workflow commands. The OpenAPI 3.1 source of truth is `services/editorial-api/src/main/resources/openapi/editorial-api-v1.yaml`.
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
@@ -61,6 +61,21 @@ The private endpoint is protected by an HS256 service token with exact issuer/au
 The server-only Next.js helper is `src/lib/java-editorial-client.ts`. It calls `getSession()` internally, creates a 45-second service token, requires HTTPS outside local development, and uses no-store requests with redirects disabled and a timeout. Its generated types come from the OpenAPI contract through `npm run generate:editorial-api`.
 
 The helper is not yet called by the existing CMS routes or editor UI. Next.js/Prisma remains the sole active writer and the existing GraphQL/read/search paths remain on Prisma. Do not enable both writers.
+
+
+### Private editorial workflow command
+
+| Method | Path | Authentication | Purpose |
+|---|---|---|---|
+| POST | `/internal/v1/publications/:publicationId/articles/:articleId/workflow` | Single-use signed BFF HS256 token | Submit/review/approve/reject/publish/schedule/cancel/unpublish/archive/restore |
+
+The endpoint derives the actor from the token subject. It does not accept a
+browser-supplied user ID, role or organization. PostgreSQL is authoritative for
+active membership, assignment, revision pointers and aggregate version.
+Every transition records its human decision when applicable, audit event,
+outbox event and idempotent response in one transaction. `PUBLISH_NOW` and
+`SCHEDULE` require the latest explicit human approval for the exact current
+revision. Scheduled completion is a worker-only operation, not a BFF action.
 
 ## Java internal editorial command
 
