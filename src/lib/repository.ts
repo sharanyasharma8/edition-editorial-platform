@@ -29,13 +29,20 @@ async function writeJson<T>(file: string, value: T) {
 }
 
 async function prismaClient(options: { allowBuildReadFallback?: boolean } = {}) {
-  if (process.env.EDITION_USE_DB !== "true") {
+  const isReadOnlyProductionBuild =
+    options.allowBuildReadFallback === true
+    && process.env.NODE_ENV === "production"
+    && process.env.NEXT_PHASE === "phase-production-build";
+  const useSeedForProductionBuild =
+    isReadOnlyProductionBuild && process.env.EDITION_BUILD_READ_SEED === "true";
+
+  // The optional Neon Blueprint runs migrations and seeds at service startup.
+  // During the earlier Render build, its target database may still be empty.
+  // Only explicitly opted-in read paths use checked-in seed content while
+  // static pages are generated; runtime requests and all writes still require DB.
+  if (process.env.EDITION_USE_DB !== "true" || useSeedForProductionBuild) {
     const isDevelopment = process.env.NODE_ENV !== "production";
     const isExplicitDemo = process.env.RENDER_FREE_DEMO === "true";
-    const isReadOnlyProductionBuild =
-      options.allowBuildReadFallback === true
-      && process.env.NODE_ENV === "production"
-      && process.env.NEXT_PHASE === "phase-production-build";
 
     if (!isDevelopment && !isExplicitDemo && !isReadOnlyProductionBuild) {
       throw new Error(
