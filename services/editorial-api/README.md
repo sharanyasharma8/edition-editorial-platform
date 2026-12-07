@@ -8,7 +8,7 @@
 - Spring Boot 4.2.0
 - Spring MVC and Actuator
 - JDBC and PostgreSQL
-- Flyway V1–V9
+- Flyway V1–V10
 - JUnit 5, Spring MVC tests and PostgreSQL integration tests
 
 Exposed endpoints:
@@ -70,7 +70,7 @@ mvn -B -ntp -f services/editorial-api/pom.xml \
 ```
 
 Use a disposable empty database. CI runs PostgreSQL 16 and:
-1. applies Flyway V1–V9 to a clean schema and verifies the migrated schema;
+1. applies Flyway V1–V10 to a clean schema and verifies the migrated schema;
 2. creates a separate schema, applies V1, inserts representative legacy rows, applies V2–V9, and verifies the populated fixture upgrade;
 3. tests draft revision persistence, exact publication projection preservation, authorization, IDOR rejection, optimistic concurrency, idempotent replay, slug uniqueness and audit/outbox transaction effects.
 
@@ -179,7 +179,7 @@ before Java becomes the reader authority. Failed deliveries use bounded
 retry/backoff and dead-letter after eight attempts.
 
 Flyway V8 creates and seeds `PublicationCacheEpoch`; V9 adds non-null frozen author/byline snapshots to every revision and backfills legacy rows from their current Author profile. Neither worker should be
-enabled until V1–V9 have been adopted and the service has a verified database
+enabled until V1–V10 have been adopted and the service has a verified database
 connection. Local tests call the workers directly against disposable
 PostgreSQL fixtures; they do not imply that a worker has been deployed.
 
@@ -237,7 +237,7 @@ Java CI run [47852186761](https://github.com/sharanyasharma8/edition-editorial-p
 passed the H2/unit and PostgreSQL-enabled phases. PostgreSQL reported
 **83 tests, zero failures, zero errors and zero skips**, including create-draft,
 revision-save, workflow commands, scheduler/outbox workers, public reader
-service and HTTP controller, V1–V9 clean migration and synthetic legacy upgrade,
+service and HTTP controller, V1–V10 clean migration and synthetic legacy upgrade,
 and service-token authentication/replay checks.
 
 This verifies the implementation against disposable PostgreSQL fixtures. It
