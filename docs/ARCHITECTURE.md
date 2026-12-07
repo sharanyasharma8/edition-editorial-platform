@@ -1,7 +1,7 @@
 # EDITION architecture
 
 **Architecture target:** one shared editorial platform with distinct publication identities.
-**Current release state:** Next.js/Prisma remains the active application and writer. A separate Java/Spring Boot bootstrap and Flyway clean-schema baseline have been added on the migration branch. Java does not own editorial records yet.
+**Current release state:** Next.js/Prisma remains the active application and sole production writer. Java/Spring Boot now contains Flyway V1–V6, internal workflow/timezone/content policies and a transactional draft-revision command service, but those commands are not exposed over HTTP and are not called by Next.js. Java is not deployed as an editorial owner.
 
 ## Product boundary
 
@@ -33,7 +33,7 @@ flowchart TB
   Java -. no editorial reads or writes yet .-> PG
 ```
 
-This is a transition topology, not the final ownership model. During this phase Prisma remains the only active writer. Java exposes only health/info endpoints, and Flyway is disabled by default. No editor command is dual-written.
+This is a transition topology, not the final ownership model. Prisma remains the only active application writer. Java exposes only health/info endpoints; the new revision-save service is an internal Java bean with no HTTP route or BFF client. Flyway is disabled by default, and no editor command is dual-written.
 
 ## Target runtime topology
 
@@ -74,8 +74,8 @@ The target uses a Java modular monolith, not a set of independently deployed bus
 ## Controlled persistence migration
 
 1. **Preserve the existing app.** The current Prisma schema and migrations remain active while Java bootstrap is read-only.
-2. **Adopt the legacy schema.** Flyway V1 creates the effective current schema on an empty database. A populated Prisma database must be explicitly baselined at version 1 only after backup, schema preflight and before/after reconciliation.
-3. **Expand schema.** Add publication memberships, immutable complete revisions, publication pointers, optimistic concurrency, idempotency keys, timezone-aware scheduling, audit, durable job leases and transactional outbox.
+2. **Adopt the legacy schema.** Flyway V1 creates the effective six-table Prisma schema on an empty database. A populated Prisma database must be explicitly baselined at version 1 only after backup and schema preflight; V2–V6 are then applied as reviewed additive migrations.
+3. **Expand schema.** V2–V6 add organization/publication membership, explicit author assignments, immutable complete revisions and pointers, workflow/read-projection separation, optimistic concurrency, idempotency keys, timezone-aware scheduling, audit, durable job leases and transactional outbox. Clean-install and synthetic populated-fixture paths are CI-tested; no real database has been baselined.
 4. **Implement Java parity.** Build API contracts, authorization and transaction rules against the legacy identifiers and content shape. Keep a single active writer; compare behavior with read-only tests rather than shadow writes.
 5. **Cut over once.** Route all editorial commands and scheduled processing through Java; disable Prisma writes and Prisma migrations in the same controlled release.
 6. **Retire legacy persistence.** Remove Prisma persistence only after migration reconciliation, security, failure recovery and end-to-end parity are independently verified.
@@ -91,13 +91,14 @@ See [ADR 0004](./decisions/0004-java-editorial-domain-ownership.md), [ADR 0005](
 - Sitemap, robots policy, image alt text, image credit, gallery credits and content-rights guidance.
 - Optional Python assistant with human review and no publish endpoint.
 
-These are existing product behaviors, not proof of the target Java architecture. The present revision history is partial (headline, deck and body only); it is not a complete immutable revision of all publication-relevant metadata.
+These remain existing Next.js product behaviors; this migration branch has not replaced their persistence or routes. The legacy `ArticleVersion` history is partial (headline, deck and body only). The new Java `ArticleRevision` model captures publication-relevant metadata, but the Next.js studio and reader APIs do not yet consume it.
 
 ## Rendering and content delivery
 
 - Reader routes use Next.js Server Components and server-side data access.
 - Existing publication and article routes use five-minute revalidation; category, tag and author routes must be included in the eventual path-level invalidation contract.
 - Public GraphQL resolvers explicitly request PUBLISHED articles. Reader routes, search, related stories, sitemap and caches require the same visibility invariant.
+- During the transition, legacy `Article.status` and article content columns remain the reader projection. V5 adds a separate `workflowStatus`. The internal Java draft-save command updates the working revision pointer and workflow state but preserves the previous reader-facing columns and published pointer when an article is live. The eventual reader cutover must join the exact `publishedRevisionId`; it is not implemented here.
 - The existing GraphQL implementation bounds request size, page size and search term length. Depth/complexity budgets and cursor pagination remain future security/API work.
 - Cache invalidation is currently a global Redis key scan after the database operation, with failures logged and swallowed. It is not transactionally recoverable or publication-scoped. The target records invalidation events in the same PostgreSQL transaction as publication changes and consumes them idempotently.
 - Article body rendering currently uses a small text block parser and React text nodes, rather than arbitrary HTML. A strict versioned content-block schema and validation limits remain required.
@@ -108,8 +109,9 @@ Current behavior:
 - Next.js uses an HTTP-only, SameSite=Lax session cookie, HS256 signature and eight-hour expiry.
 - Database-backed password verification uses scrypt and timing-safe comparison.
 - Cookie-authenticated mutations perform same-origin checks; login and assistant operations use rate limits.
-- Roles are global AUTHOR/EDITOR/ADMIN and story ownership; there is no Organization/Publication membership model.
-- The JWT is stateless and currently has no server-side revocation record.
+- The active Next.js model still uses global AUTHOR/EDITOR/ADMIN roles and legacy story ownership; its stateless JWT has no server-side revocation record.
+- V2 adds OrganizationMembership and PublicationMembership, V3 adds explicit ArticleContributorAssignment, V6 requires assignments to reference a publication membership, and V2 adds a UserSession revocation store. These schema additions are not connected to the Next.js login/session path.
+- The Java draft-save command loads and locks the user's active organization/publication memberships and, for authors, an explicit article assignment. `VerifiedEditorialActor` is an internal principal type only; a trusted short-lived service-token filter and HTTP authentication adapter are not yet implemented.
 
 Target behavior:
 - Browser session remains a protected web-edge concern, but Java must authenticate a short-lived server-to-server request.
@@ -119,9 +121,9 @@ Target behavior:
 
 ## Editorial consistency target
 
-A publication references an exact approved immutable revision. A schedule references that same exact revision plus an IANA publication timezone and a UTC instant. Updating a published article creates a new draft revision; it does not mutate the live publication pointer. Optimistic concurrency prevents lost updates. Status transition, audit row and outbox event commit atomically.
+The V2 schema has exact current, approved, scheduled and published revision pointers; full immutable ArticleRevision rows; workflow approval provenance; optimistic aggregate versions; scheduled-job leases; append-only audit; transactional outbox and idempotency records. The Java pure workflow policy requires exact current-revision approval for publishing/scheduling and scheduler identity for a due publication. The timezone resolver rejects daylight-saving gaps and requires an explicit offset for overlaps.
 
-These target guarantees are not yet implemented in the bootstrap. See [the security threat model](./SECURITY_THREAT_MODEL.md) and [operations runbook](./OPERATIONS_RUNBOOK.md).
+The internal `ArticleRevisionCommandService` saves draft revisions with an expected aggregate version, publication membership and assignment checks, deterministic content hashing, idempotency, and one transaction for revision content, article working pointer, audit and outbox. It preserves the legacy published reader projection while a draft is edited. These Java commands are not exposed through HTTP; review/publish/schedule state-changing database commands, scheduler/outbox consumers and public reads from published revision pointers are not yet implemented. See [the security threat model](./SECURITY_THREAT_MODEL.md) and [operations runbook](./OPERATIONS_RUNBOOK.md).
 
 ## AI trust boundary
 
@@ -131,7 +133,7 @@ See [the AI governance case study](./AI_GOVERNANCE_CASE_STUDY.md) and [AI evalua
 
 ## Media and content rights
 
-The current upload path supports JPEG, PNG and WebP with a five-megabyte cap, file-signature checks, generated filenames and metadata. Local/demo media can be stored on the filesystem; a configured S3 adapter exists. Full image decode/re-encode, tenant-scoped asset access and durable orphan cleanup are still required. Alt text, image credits and rights metadata must be captured in every complete revision, not only on the mutable article row.
+The current Next.js upload path supports JPEG, PNG and WebP with a five-megabyte cap, file-signature checks, generated filenames and metadata. Local/demo media can be stored on the filesystem; a configured S3 adapter exists. V2 snapshots hero and gallery alt text/credits in ArticleRevision and V3/V6 provide a publication-scoped assignment foundation, but Java media commands, tenant-scoped asset access, full image decode/re-encode and durable orphan cleanup are not implemented.
 
 ## Observability and deployment
 
