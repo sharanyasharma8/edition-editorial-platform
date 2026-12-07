@@ -1,8 +1,6 @@
 # EDITION Editorial API
 
-**Current stage:** read-only Spring Boot bootstrap and legacy-schema Flyway foundation.
-
-This service is the planned home of the editorial modular monolith. It does **not** yet expose article, publication, identity, workflow, revision, media or scheduling commands. It therefore does not write editorial rows and cannot conflict with the existing Prisma writer. Until a separately reviewed cutover, the existing Next.js/Prisma application remains the active writer.
+**Current stage:** Spring Boot operational bootstrap plus an internal, PostgreSQL-backed Java draft-revision command slice. The command service is not exposed over HTTP and is not called by the Next.js application. Next.js/Prisma remains the only active application writer.
 
 ## Runtime
 
@@ -10,18 +8,33 @@ This service is the planned home of the editorial modular monolith. It does **no
 - Spring Boot 4.2.0
 - Spring MVC and Actuator
 - JDBC and PostgreSQL
-- Flyway migrations
-- JUnit 5 / Spring MVC tests
+- Flyway V1–V6
+- JUnit 5, Spring MVC tests and PostgreSQL integration tests
 
-The service exposes:
+Exposed endpoints:
 - `GET /v1/health`: process liveness only.
 - `GET /v1/info`: non-sensitive service metadata.
 - `GET /actuator/health/liveness`: process probe.
 - `GET /actuator/health/readiness`: readiness probe including PostgreSQL connectivity.
 
-The OpenAPI contract for the two `/v1` endpoints is `src/main/resources/openapi/editorial-api-v1.yaml`. No editorial API contract is published until the command/query ownership boundary and identity model have been implemented.
+The OpenAPI 3.1 contract at `src/main/resources/openapi/editorial-api-v1.yaml` describes only the operational endpoints. No editorial command endpoint is published yet.
 
-## Build and test
+## Implemented internal domain slice
+
+The Java module contains:
+- a pure article workflow decision policy with stable `WorkflowErrorCode` values;
+- explicit publication roles and a verified-actor type for future service authentication;
+- daylight-saving-safe publication-local time resolution;
+- strict editorial text, alt-text, credit, gallery and SEO metadata validation;
+- a transactional `ArticleRevisionCommandService.saveDraftRevision` method.
+
+The revision-save method loads active organization/publication membership from PostgreSQL, requires an explicit assignment for authors, locks authorization rows and the publication slug namespace, locks the article, validates the expected aggregate version, stores a complete immutable revision and SHA-256 content hash, updates the working revision pointer, and inserts audit and outbox records in the same transaction. It uses a scoped idempotency key and rejects key reuse with different request content.
+
+When the article already has a published revision, saving a draft preserves the existing reader-facing `Article.status`, content columns and `publishedRevisionId`; V5's `workflowStatus` tracks the working editorial state separately. This is a transition safeguard until Next.js public reads switch to the exact published revision.
+
+**Boundary:** no REST route invokes this command service yet. `VerifiedEditorialActor` is not a browser request DTO; a verified short-lived Next-to-Java service assertion, replay protection and BFF contract are still prerequisites. Approval/publish/schedule database commands, worker/outbox consumers, Java reader APIs and production writer cutover are not implemented.
+
+## Build and tests
 
 From the repository root:
 
@@ -29,7 +42,7 @@ From the repository root:
 mvn -B -ntp -f services/editorial-api/pom.xml verify
 ```
 
-This runs the H2-backed service tests. The PostgreSQL clean-database migration test is opt-in:
+This runs H2-backed service tests, workflow policy tests, DST tests and content validation tests. PostgreSQL migration and command integration tests are opt-in:
 
 ```bash
 docker compose up -d db
@@ -40,38 +53,38 @@ export EDITION_DATABASE_URL=jdbc:postgresql://localhost:5432/edition_java_test
 export EDITION_DATABASE_USERNAME=edition
 export EDITION_DATABASE_PASSWORD=edition_local_pw
 
-mvn -B -ntp -f services/editorial-api/pom.xml -Dedition.postgres.integration=true verify
+mvn -B -ntp -f services/editorial-api/pom.xml \
+  -Dedition.postgres.integration=true verify
 ```
 
-Use a disposable empty database for that integration test. It applies the Flyway V1 migration and verifies the six legacy tables and TEXT article identifiers.
+Use a disposable empty database. CI runs PostgreSQL 16 and:
+1. applies Flyway V1–V6 to a clean schema and verifies the migrated schema;
+2. creates a separate schema, applies V1, inserts representative legacy rows, applies V2–V6, and verifies the populated fixture upgrade;
+3. tests draft revision persistence, exact publication projection preservation, authorization, IDOR rejection, optimistic concurrency, idempotent replay, slug uniqueness and audit/outbox transaction effects.
+
+The populated test is a synthetic fixture. It does not establish that a deployed Prisma database has been baselined or reconciled.
 
 ## Database ownership and migration safety
 
-`V1__adopt_prisma_legacy_schema.sql` creates the effective legacy schema on a **clean** database. It preserves the existing table names, relationship keys, CUID-compatible TEXT identifiers, current enums and media metadata columns.
+The six Flyway migrations are located in `src/main/resources/db/migration`:
+- V1: clean-install schema equivalent to the effective legacy Prisma schema;
+- V2: organization/publication membership, complete revisions and pointers, approval provenance, session revocation storage, scheduling/outbox/audit/idempotency tables;
+- V3: explicit article contributor assignments;
+- V4: initially deferred revision pointer constraints;
+- V5: separate editorial `workflowStatus` from the legacy reader projection;
+- V6: assignment-to-publication-membership foreign key.
 
-Flyway is deliberately disabled by default (`EDITION_FLYWAY_ENABLED=false`). This prevents an application start from silently changing a database that is still managed by Prisma.
+V1 creates the schema on an **empty** database. For a populated Prisma database, do not run V1 DDL. Back up, preflight and explicitly baseline Flyway at version 1, then review and apply V2–V6 with the documented maintenance procedure. See [the database migration guide](../../docs/DATABASE_MIGRATION.md).
 
-For a clean database, opt in explicitly:
+Flyway is deliberately disabled by default (`EDITION_FLYWAY_ENABLED=false`); `baseline-on-migrate` is false and Flyway clean is disabled. The Java service must not be enabled as an editorial writer while Prisma remains active. Do not configure uncontrolled dual writes.
 
-```bash
-EDITION_FLYWAY_ENABLED=true \
-EDITION_DATABASE_URL=jdbc:postgresql://localhost:5432/edition_java_test \
-EDITION_DATABASE_USERNAME=edition \
-EDITION_DATABASE_PASSWORD=... \
-mvn -f services/editorial-api/pom.xml spring-boot:run
-```
+## Current ownership rule
 
-For an existing populated Prisma database, **do not run V1 against its existing tables**. Take a verified backup, run the schema preflight and reconciliation procedure in [the database migration guide](../../docs/DATABASE_MIGRATION.md), and explicitly baseline Flyway at version 1 using the Flyway CLI configured with the same URL, schema and migration location. `baseline-on-migrate` remains false by design.
+1. Next.js/Prisma remains the sole active application writer.
+2. Java operational endpoints can run independently, but editorial command routes are not published.
+3. Prisma schema/migration deployment remains the active live-app mechanism.
+4. Java command cutover requires service-to-service authentication, revocable identity/session semantics, stable REST/OpenAPI contracts, Java workflow command parity, reader API revision pointers, cache invalidation consumers, scheduler/outbox workers, real-data reconciliation and a tested recovery plan.
+5. Disable Prisma writes and Prisma migrations in the same controlled release that enables Java as the writer.
+6. Retire Prisma persistence only after independent end-to-end and recovery verification.
 
-No live or populated database was available to this change. No production baseline, row-count reconciliation, data migration or restore test is claimed.
-
-## Ownership rule
-
-There must be exactly one active editorial writer at a time. During this bootstrap:
-1. Next.js/Prisma remains the sole active writer.
-2. Java is read-only and exposes only operational endpoints.
-3. Prisma migrations remain the active deployment mechanism for the existing application.
-4. Java command endpoints and Flyway schema evolution can be enabled only after schema parity, authorization parity, full-revision persistence, reconciliation and a tested cutover/rollback plan.
-5. Once Java owns commands, Next.js must call Java through an authenticated BFF boundary. Prisma writes and Prisma migration deployment must be removed in the same controlled cutover.
-
-Do not enable Flyway against the existing application database merely to make the new service start.
+No live database migration, real-data checksum report, production deployment, load test, security review or cutover is claimed by this module.
