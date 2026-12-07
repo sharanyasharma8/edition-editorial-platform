@@ -42,7 +42,7 @@ This decision does not authorize dual writes. There must be one active writer fo
 
 The transition is:
 
-1. **Bootstrap (current):** Prisma remains the active writer. The new Java service is operational/read-only and does not mutate editorial records.
+1. **Bootstrap (current):** Prisma remains the active application writer. Java contains Flyway V1–V7, pure workflow/timezone/content policies and one PostgreSQL draft-revision command exposed behind a short-lived, single-use signed BFF token. A server-only Next.js client exists, but current CMS routes do not call it; Java is not the active product writer.
 2. **Schema adoption:** establish Flyway history without changing live records; reconcile the current schema and data.
 3. **Domain parity:** implement and test the complete Java command model, publication-scoped authorization, revision snapshots and API contracts. Use read-only comparisons against existing behavior; do not shadow-write.
 4. **Cutover:** route all CMS commands and scheduled work through Java in one controlled release. Disable the corresponding Prisma write paths and stop Prisma migration deployment in the same release.
@@ -56,23 +56,27 @@ No phase may route some article writes to Java and other article writes to Prism
 - Existing Next.js pages, GraphQL client surface, routes and brand identities remain in place.
 - The current Prisma implementation is a transitional legacy adapter, not the target business-logic owner.
 - The existing schema does not yet meet the target revision, tenant, outbox, audit and scheduler invariants. New migrations must be additive/expand-first and must preserve legacy identifiers and relationships.
-- Existing stateless JWT sessions do not currently provide server-side revocation. The Java identity boundary must not trust client-supplied roles; session revocation and service-to-service request validation are prerequisites to command cutover.
+- Existing stateless JWT sessions do not currently provide server-side revocation. The private Java service-token boundary validates issuer, audience, scope, expiry and one-use JTI, and the Java draft-save command rechecks stored memberships/assignments. Session revocation and full command/query integration remain prerequisites to cutover.
 
 ## Current implementation status
 
-Implemented in the bootstrap branch:
-- separate Spring Boot service module;
-- operational liveness/info endpoints;
-- PostgreSQL/Flyway dependencies;
-- a Flyway V1 clean-install schema matching the current Prisma schema;
-- an opt-in PostgreSQL migration integration test.
+Implemented in the foundation branch and CI-verified:
+- separate Java 21 / Spring Boot 4.2 service with operational liveness/info and Actuator probes;
+- Flyway V1–V7, preserving legacy TEXT identifiers, plus clean PostgreSQL and populated synthetic legacy upgrade tests;
+- Prisma reconciliation tooling using a Repeatable Read snapshot (not yet run against real production data);
+- publication-scoped membership and explicit contributor-assignment schema;
+- immutable article-revision model and a PostgreSQL draft-revision command with content hash, optimistic aggregate version, idempotency, authorization locking, schedule cancellation, audit/outbox writes and published-reader projection preservation;
+- pure workflow policy, DST-safe publication-time resolution and strict content validation;
+- a private revision-save HTTP endpoint protected by short-lived HS256 BFF tokens and one-use PostgreSQL JTI replay protection;
+- OpenAPI 3.1 contract, generated TypeScript declarations and a server-only Next.js client that derives the actor from the existing session.
 
-Not implemented yet:
-- Java editorial commands or reads;
-- identity/session integration;
-- tenant membership and publication-scoped authorization;
-- immutable full-content revisions and publish pointers;
-- durable scheduler, outbox, audit events or cache invalidation consumers;
-- Prisma write removal or production database cutover.
+Still outstanding before Java can become authoritative:
+- wiring the BFF helper into existing browser-facing CMS routes while preserving current CSRF/origin and rate-limit controls;
+- server-side session issuance, revocation, expiry, rotation and logout integration;
+- complete database-backed workflow commands (create, submit/review, approve/reject, publish, schedule/cancel, unpublish and archive);
+- durable scheduler, outbox, retry/recovery and publication-scoped cache invalidation consumers;
+- Java reader/query APIs and migration of GraphQL, search, sitemap and public pages to exact immutable published revisions;
+- reconciliation and backup/restore/rollback rehearsal against a real populated Prisma database;
+- one controlled single-writer cutover and Prisma writer/migration retirement.
 
-The bootstrap service does not claim editorial ownership until these gates are closed.
+The current branch has passing Java/PostgreSQL and full web/Compose/Playwright/Storybook/AI/Render/Lighthouse CI, but that establishes the implemented foundation and test fixtures only. It does not establish production data migration, deployment, security certification or Java writer cutover.
