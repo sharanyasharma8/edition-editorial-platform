@@ -238,21 +238,66 @@ See [Render's official Free instance documentation](https://render.com/docs/free
 
 ## Java editorial migration foundation
 
-The `services/editorial-api` module is merged into `main` and contains a Java 21 / Spring Boot 4.2 service with Spring MVC, JDBC, PostgreSQL, Actuator, Flyway V1–V8 and a non-root Docker image. It remains a staged migration foundation: Next.js/Prisma is still the only active product writer and reader API. Java/Flyway CI passed on the final foundation head with 55 PostgreSQL-enabled tests and clean plus synthetic populated V1–V7 migration checks; the full merged main-branch application pipeline passed 8/8 jobs.
+The Java 21 / Spring Boot 4.2 service is present on the staged Edition 2.0
+branch. The original Java/Flyway foundation (V1–V7) is merged into `main`;
+PR #5 extends that foundation with V8–V9, transactional Java article creation
+and workflow commands, leased background workers, server-side session
+revocation and a public immutable reader API. **PR #5 is still a draft and
+must not be treated as merged or deployed.**
 
-The Java domain includes a strict article-content validator, a daylight-saving-safe publication-time resolver, a pure workflow policy, a PostgreSQL-backed immutable draft-revision command, and database-backed submit/review/approve/reject/publish/schedule/cancel/unpublish/archive/restore commands. Draft saves create complete immutable snapshots and SHA-256 hashes, recheck organization/publication membership and explicit author assignments, lock authorization and article rows, enforce aggregate-version concurrency and scoped idempotency, cancel relevant pending schedules, and write audit/outbox records in the same transaction. When editing a published story, the live reader projection and `publishedRevisionId` are preserved.
+The branch now contains:
 
-The private Java revision and workflow commands are exposed only to the server-side BFF:
+- **Create draft:** checks active organization/publication membership, enforces
+  publication-scoped slug uniqueness, creates an account-backed author profile
+  without guessing legacy identities, and writes the article, first immutable
+  revision, author assignment (for author-created stories), audit/outbox event
+  and idempotency response in one PostgreSQL transaction.
+- **Workflow:** database-backed submit-for-review, request changes, approve,
+  reject, publish-now, schedule, cancel-schedule, unpublish, archive and restore
+  commands. Publish/schedule require an explicit current human approval for the
+  exact immutable revision. The current article aggregate version and target
+  revision are checked under locks.
+- **Workers:** opt-in scheduler and transactional outbox consumers. The
+  scheduler leases due jobs and publishes only the exact current, scheduled
+  and human-approved revision; invalid jobs go to manual review. The outbox
+  consumer advances a durable publication cache epoch exactly once per event.
+- **Sessions:** optional PostgreSQL-backed session IDs, expiry/revocation
+  checks and logout revocation. Same-user re-login revokes/rotates the prior
+  browser session. This feature is disabled by default and requires
+  `EDITION_USE_DB=true`.
+- **Reader:** public list/detail API reads exclusively from
+  `Article.publishedRevisionId` and returns immutable article content, frozen
+  byline snapshots and the publication cache epoch. A server-only Next.js
+  GraphQL/article adapter is behind `EDITION_JAVA_READER_ENABLED=true`, which
+  is disabled by default and fails closed rather than falling back to Prisma.
 
-`POST /internal/v1/publications/{publicationId}/articles/{articleId}/revisions`
+Flyway V1–V9 preserves legacy TEXT identifiers. V8 seeds publication cache
+epochs and creates a trigger for publications inserted after migration. V9
+adds required author name, slug, role, bio and avatar snapshots to immutable
+revisions. Legacy bylines are backfilled from each current Author profile;
+this is a migration-time reconstruction, not recovered historical byline
+evidence.
 
-It requires a short-lived, single-use HS256 service token with issuer `edition-next-bff`, audience `edition-editorial-api`, scope `editorial:write`, and a unique `jti` persisted in PostgreSQL. The subject comes from the signed token; Java rechecks stored membership and article assignment. OpenAPI 3.1 documents the contract, and TypeScript declarations are generated from it. The server-only Next.js helper is `src/lib/java-editorial-client.ts`; it derives the user from the existing session.
+The BFF helpers and private Java command endpoints are implemented, but the
+existing CMS create/edit/publish routes are deliberately still on Prisma.
+The Java reader adapter is implemented but not enabled. There are no dual
+writes, and THE EDIT and FORM continue to use the existing Next.js reader and
+Studio paths on the current Render Free demo.
 
-**The revision and workflow endpoints and server-only BFF helpers are not yet connected to the existing CMS routes or editor UI.** They do not replace Prisma or introduce dual writes. Session revocation is not integrated, and full create/review/approve/publish/schedule/unpublish/archive command parity, scheduler/outbox/cache workers, Java reader APIs and immutable-revision GraphQL/search migration are still outstanding.
+### CI evidence and migration boundary
 
-Flyway V1 is a clean-install schema matching the effective legacy Prisma schema; V2 adds tenancy, immutable revisions and durable delivery structures; V3 adds explicit contributor assignments; V4 defers revision-pointer constraints; V5 separates workflow state from reader visibility; V6 constrains assignments to publication membership; V7 adds one-time service-request nonce storage; V8 adds durable publication cache epochs for idempotent outbox invalidation. The identifiers remain PostgreSQL TEXT values to preserve legacy CUIDs.
+Java CI run [47847773303](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47847773303)
+passed the PostgreSQL-enabled Maven phase with **81 tests, zero failures,
+zero errors and zero skips**. It includes clean PostgreSQL V1–V9 migration,
+the populated synthetic legacy upgrade, create/revision/workflow transactions,
+scheduler/outbox integration, immutable reader queries and service-token
+verification. The web pipeline for the latest PR head is tracked separately
+and must pass before PR #5 is ready to merge.
 
-**Migration evidence is synthetic, not production-data evidence.** Java CI run [47822844567](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47822844567) passed on the final pre-merge Java foundation head: 55 PostgreSQL-enabled Java tests, zero failures/errors/skips, clean PostgreSQL V1–V7 installation, populated synthetic legacy upgrade through V7, all ten revision-save command scenarios, and service-token verification/replay tests.
+**Migration evidence is synthetic, not production-data evidence.** No real
+populated Prisma database has been baselined or migrated, no real
+source/target checksum report or restore rehearsal exists, and the Java
+service has not been deployed as the active writer or reader.
 
 Run the Java module from the repository root:
 
@@ -260,49 +305,19 @@ Run the Java module from the repository root:
 mvn -B -ntp -f services/editorial-api/pom.xml verify
 ```
 
-To include PostgreSQL integration tests, configure `EDITION_DATABASE_URL`, `EDITION_DATABASE_USERNAME` and `EDITION_DATABASE_PASSWORD` for a disposable database and run:
+To include PostgreSQL integration tests, configure
+`EDITION_DATABASE_URL`, `EDITION_DATABASE_USERNAME` and
+`EDITION_DATABASE_PASSWORD` for a disposable database and run:
 
 ```bash
 mvn -B -ntp -f services/editorial-api/pom.xml -Dedition.postgres.integration=true verify
 ```
 
-See [the database migration guide](./docs/DATABASE_MIGRATION.md) for baseline, reconciliation and rollback procedures. No live Prisma database has been baselined or migrated, no Java production deployment/cutover has occurred, and no real source/target checksum report exists.
-
-
-### Opt-in Java background workers and database sessions
-
-The Java branch contains a PostgreSQL-backed scheduler and transactional
-outbox consumer. The scheduler uses expiring leases and publishes only the
-exact current revision with a current human approval; invalid jobs are routed
-to manual review. The outbox consumer advances a durable per-publication
-cache epoch exactly once per event. Both workers remain disabled unless
-`EDITION_WORKERS_ENABLED=true` is set after Flyway V1–V8 have been adopted.
-They are not deployed in the Render Free demo.
-
-The web application also has an opt-in database session-revocation mode:
-`EDITION_SESSION_REVOCATION_ENABLED=true` requires `EDITION_USE_DB=true` and
-the Flyway `UserSession` table. It stores a random session ID, checks it on
-authenticated requests, revokes it at logout, and rotates the previous
-browser session on re-login. The flag remains false in the Render Free demo.
-See [security notes](./docs/SECURITY.md) for its deployment boundary.
-
-
-### Immutable Java reader (opt-in)
-
-The Java API now exposes public list/detail reads from the exact immutable
-`Article.publishedRevisionId` pointer, including frozen author/byline snapshots
-and the durable publication cache epoch. The Next.js GraphQL and article
-repository has a server-only reader client behind
-`EDITION_JAVA_READER_ENABLED=true`. It is disabled by default and requires
-`EDITION_USE_DB=true` plus a configured Java API URL. Java read failures fail
-closed; the application does not silently fall back to a potentially
-inconsistent Prisma result once the switch is enabled.
-
-Do not enable the flag until Flyway V1–V9 have been adopted on the target
-database, the Java service is deployed and healthy, the populated reader
-migration has been reconciled, and public GraphQL/article/search/sitemap
-parity has been verified. The Render Free demo remains on its existing reader
-and stateless local JSON profile.
+See [the database migration guide](./docs/DATABASE_MIGRATION.md) for the
+baseline, reconciliation, backup/restore and rollback procedures. The
+Java workers and reader must remain disabled until V1–V9 are adopted on the
+target database and the Java deployment, cache invalidation and data
+reconciliation have been independently verified.
 
 ## Quality checks
 
