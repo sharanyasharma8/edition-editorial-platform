@@ -95,44 +95,55 @@ python evaluate.py
 ```
 
 
-## Java/Flyway foundation branch — 7 December 2026
+## Java/Flyway migration and internal editorial command foundation — 7 December 2026
 
 **Branch:** `architecture/edition-2.0-foundation`  
-**Base:** `deploy/edition-production-readiness` (stacked on PR #3; not a main-branch release)  
-**Status:** implementation added; branch CI pending.
+**Base:** `deploy/edition-production-readiness` (draft PR #4; stacked, not a main-branch release)  
+**Current branch head at this snapshot:** `cd7b5a45d58a0ebffd186d9547874cd433f1600c`  
+**Current verification state:** latest-head CI is running. Do not treat earlier successful runs as verification of later migration, authorization-locking or test changes.
 
 | Area | Status | Evidence / boundary |
 |---|---|---|
-| Spring Boot module | **IMPLEMENTED — NOT YET VERIFIED** | Java 21 / Spring Boot 4.2.0 Maven module, liveness/info endpoints, Actuator probes and Dockerfile. No editorial API or writes. |
-| Flyway clean-schema baseline | **IMPLEMENTED — INTEGRATION TEST ADDED** | V1 mirrors the effective six-table legacy Prisma schema, preserving TEXT IDs, enum values, relationships and indexes. Flyway is disabled by default. |
-| Populated Prisma DB adoption | **DOCUMENTED — NOT EXECUTED** | Explicit baseline-only procedure and schema preflight in `docs/DATABASE_MIGRATION.md`; no existing database credentials or snapshot were available. |
-| Reconciliation tooling | **IMPLEMENTED — NOT RUN ON REAL DATA** | Read-only counts, relationship checks and SHA-256 entity digests; data reads use one PostgreSQL Repeatable Read transaction. |
-| Architecture, security and operations | **DOCUMENTED** | ADRs 0004/0005, migration guide, security threat model, operations runbook and this status log. |
-| Java CI | **CONFIGURED — PENDING** | Separate workflow provisions PostgreSQL 16, runs Java/H2 tests and enables the clean-database Flyway integration test. No passing run is claimed until Actions reports success on this branch. |
-| Java editorial ownership | **NOT IMPLEMENTED** | Prisma remains the only active editorial writer. Java has no command/query model or role authorization. |
-| Complete revisions, approvals and publication pointers | **NOT IMPLEMENTED** | Existing partial Prisma history is retained unchanged. |
-| Scheduler leases, transactional outbox, audit trail and durable cache invalidation | **NOT IMPLEMENTED** | Current scheduler and cache behavior remain legacy. |
-| Tenant membership, service-to-service identity and revocable sessions | **NOT IMPLEMENTED** | Required before the Java command cutover. |
-| Production deployment / load / security / recovery verification | **NOT VERIFIED** | The Render Free deployment is a separate ephemeral demo and does not include Java, durable PostgreSQL, worker or Redis. |
+| Spring Boot service bootstrap | **IMPLEMENTED — VERIFIED** | Java 21 / Spring Boot 4.2.0, liveness/info, Actuator probes, Dockerfile; H2 tests pass. Java is not deployed as the editorial writer. |
+| Flyway schema V1–V6 | **IMPLEMENTED — CI RECHECK PENDING AT LATEST HEAD** | V1 clean schema; V2 tenancy/revisions/approval provenance/scheduler/outbox/audit/idempotency; V3 explicit article assignments; V4 deferred revision pointers; V5 reader/workflow state separation; V6 assignment-to-membership FK. |
+| Clean PostgreSQL migration | **V1–V5 VERIFIED; V6 CURRENT-HEAD RUN PENDING** | PostgreSQL 16 CI applied V1–V5 on commit `5f94d318`; V6 and subsequent SQL/test changes are on the newer head. |
+| Populated legacy-schema fixture | **V1–V5 VERIFIED; V6 CURRENT-HEAD RUN PENDING** | Synthetic isolated schema preserves publication/user/article/version/media IDs and content, establishes labelled baseline revision and approval provenance, leaves ambiguous legacy schedules without jobs/timezone confirmation, and avoids author-access inference. This is not an actual production database baseline. |
+| Transactional Java revision save | **IMPLEMENTED; EARLIER INTEGRATION PASS, CURRENT RECHECK PENDING** | Internal `saveDraftRevision` uses a trusted-actor type, stored membership/assignment checks, article/publication locking, expected aggregate version, complete revision snapshot/hash, idempotency, audit and outbox in a Spring transaction. The internal method is not exposed via HTTP or called by Next.js. |
+| Live reader projection preservation | **IMPLEMENTED — EARLIER POSTGRES TEST PASSED** | V5 separates `workflowStatus` from legacy `Article.status`. Editing an article with a published pointer advances its current working revision while preserving published pointer and existing reader-facing columns. |
+| Revision/workflow policy | **IMPLEMENTED — UNIT TESTED** | 18 workflow-policy tests cover role/ownership, exact revision approval, publication pointers, schedule gates, unpublish/archive/restore and trusted scheduler identity. |
+| Publication timezone and DST | **IMPLEMENTED — UNIT TESTED** | 7 tests cover normal time conversion, nonexistent spring-forward times, autumn overlaps requiring explicit offset, invalid offsets and invalid timezone IDs. |
+| Editorial body/metadata validation | **IMPLEMENTED — UNIT TESTED; LATEST HEAD RECHECK PENDING** | Six tests cover strict paragraph/heading/quote format, raw HTML, image URL/path safety, alt text/credits, gallery bounds and scalar SEO values. |
+| Tenant/authentication adapter | **PARTIAL — NOT READY FOR CUTOVER** | Schema membership/session records and internal DB membership checks exist. No short-lived Next-to-Java service-token filter, replay store use, Java identity adapter, cookie-session revocation integration or production HTTP command endpoint exists. |
+| API/OpenAPI and TypeScript client | **PARTIAL** | OpenAPI currently documents operational endpoints only. No editorial command contract, stable HTTP error envelope or generated TS client exists. |
+| Scheduler/outbox/cache consumers | **SCHEMA + SAVE EVENT ONLY** | Durable job/outbox/audit tables exist; revision saves insert an outbox event. No scheduler worker, outbox consumer, cache invalidation consumer, lease-recovery loop or duplicate-consumer test exists. |
+| Next.js reader, studio and GraphQL integration | **NOT MIGRATED** | Existing Next.js/Prisma product stays operational. Public reads still use legacy article fields/status; reader queries have not switched to the immutable published-revision pointer. |
+| Prisma writer retirement / production cutover | **NOT IMPLEMENTED** | Prisma remains the only active app writer and migration mechanism. There are no dual writes. |
+| Real database reconciliation / restore | **NOT EXECUTED** | No live database access or source snapshot was used. No real before/after row counts, SHA-256 report, backup restore, rollback rehearsal or actual baseline operation is claimed. |
+| Load / security / deployment verification | **NOT VERIFIED** | No Java deployment, load test, penetration test or independent security review has been completed. |
 
-The prior release branch run [#46659237656](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46659237656) passed its seven existing web, AI, Storybook, Compose, Render, PostgreSQL E2E and Lighthouse jobs on 1 December 2026. It ran on the prior release-branch commit, not this Java foundation branch; it is historical baseline evidence and does not verify the additions above.
+### Completed Java verification evidence
 
-### Java verification commands
+- [Java CI run 47808664844](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47808664844) passed on commit `5f94d318`. It reported 39 Java tests with zero failures/errors, including nine PostgreSQL revision-command integration scenarios and populated V1–V5 migration fixture. That run predates V6, publication slug/authorization locking and the final cleanup correction; it is not a pass for the latest branch head.
+- [Java CI run 47808833652](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47808833652) verified that the six new content-validator tests pass, but the overall job failed because the legacy-upgrade fixture returned a pooled JDBC connection with its schema still set to a dropped fixture schema. The test has since been fixed to reset connections to `public`, and the clean-schema assertion is explicitly schema-qualified.
+- The full existing application CI previously passed on commit `84ba813d` in [run 47803788347](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47803788347). That predates the later Java migration changes and does not verify the current head.
 
-```bash
-mvn -B -ntp -f services/editorial-api/pom.xml verify
+### Current CI links
 
-# In CI, or against a disposable PostgreSQL database:
-mvn -B -ntp -f services/editorial-api/pom.xml \
-  -Dedition.postgres.integration=true verify
-```
+- [Latest Java pull-request CI](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47809197821)
+- [Latest Java push CI](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47809188289)
+- [Latest full application CI](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47809197829)
 
-### Current release gate
+These runs were created for the preceding code head before the latest documentation/permission-backfill amendments. A green result on an older head must not be carried forward as the latest-head result. The next CI run for the current branch head is the release evidence to use.
 
-Do not deploy Java as the editorial writer or remove Prisma until:
-- Java implements complete revision and publication-pointer semantics;
-- authorization and session/service authentication parity tests pass;
-- existing populated database baseline and before/after reconciliation succeed;
-- scheduler, audit, outbox and cache invalidation recovery tests pass;
-- Next.js BFF contract and browser E2E tests are switched to Java in a single-writer cutover;
-- backup restore and rollback are rehearsed.
+### Required gates before any Java command endpoint or cutover
+
+1. Current-head Java CI passes V1–V6 clean install, populated fixture upgrade, command integration and content/workflow policy tests.
+2. Finish the trusted short-lived service assertion, issuer/audience/expiry/replay handling and BFF identity adapter; preserve legacy cookie, scrypt authentication, CSRF, origin and logout/revocation behavior.
+3. Publish editorial OpenAPI command contracts and stable HTTP error envelopes; generate or contract-validate TypeScript clients.
+4. Implement and transactionally test create, approve, publish, schedule, unpublish and archive commands; ensure every workflow transition writes its audit/outbox event atomically.
+5. Implement lease-based scheduler/outbox/cache consumers and test crashes, expiry, duplicates, backlog and downstream unavailability.
+6. Switch Next.js GraphQL/readers to exact immutable published revisions; verify cache invalidation across article, homepage, category, tag and author pages, without draft leakage.
+7. Execute the real populated database preflight, explicit baseline, V2–V6 upgrade, source/target SHA-256 reconciliation, backup restore and rollback rehearsal.
+8. Only then perform one controlled single-writer cutover, disable Prisma writes/migrations in that release, and independently verify the deployed revision.
+
+The draft PR remains unmerged and the existing application remains on its current Prisma-backed architecture until those gates are evidenced.
