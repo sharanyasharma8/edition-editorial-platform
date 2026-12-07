@@ -131,6 +131,10 @@ public class EditorialWorkflowCommandService {
                     "The command must target the exact current immutable revision.");
         }
         ensureRevisionExists(articleId, command.targetRevisionId());
+        if (command.action() == EditorialAction.PUBLISH_NOW
+                || command.action() == EditorialAction.SCHEDULE) {
+            requireCurrentHumanApproval(articleId, command.targetRevisionId());
+        }
 
         Instant now = Instant.now();
         WorkflowContext context = new WorkflowContext(
@@ -356,6 +360,23 @@ public class EditorialWorkflowCommandService {
         if (found == null) {
             throw violation(WorkflowErrorCode.REVISION_MISMATCH,
                     "The target revision does not belong to this article.");
+        }
+    }
+
+    private void requireCurrentHumanApproval(String articleId, String revisionId) {
+        String latestDecision = jdbc.query("""
+                SELECT "decision"::text
+                FROM "ArticleRevisionApproval"
+                WHERE "articleId" = ? AND "revisionId" = ?
+                ORDER BY "decidedAt" DESC, "id" DESC
+                LIMIT 1
+                """,
+                rs -> rs.next() ? rs.getString(1) : null,
+                articleId,
+                revisionId);
+        if (!"APPROVED".equals(latestDecision)) {
+            throw violation(WorkflowErrorCode.REVISION_NOT_APPROVED,
+                    "Publishing requires an explicit, current human approval decision for this revision.");
         }
     }
 
