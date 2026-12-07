@@ -89,6 +89,20 @@ export async function createSession(user: SessionUser) {
   const revocable = isDatabaseSessionRevocationEnabled();
   const sessionId = revocable ? randomBytes(32).toString("base64url") : undefined;
   const expiresAt = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const store = await cookies();
+  let previousSessionId: string | undefined;
+
+  if (revocable) {
+    const previousToken = store.get(COOKIE)?.value;
+    if (previousToken) {
+      try {
+        const { payload } = await verifySessionToken(previousToken);
+        if (typeof payload.sid === "string") previousSessionId = payload.sid;
+      } catch {
+        // An invalid or expired prior cookie is not a source of authority.
+      }
+    }
+  }
 
   const builder = new SignJWT({ ...user, ...(sessionId ? { sid: sessionId } : {}) })
     .setProtectedHeader({ alg: "HS256" })
@@ -98,14 +112,25 @@ export async function createSession(user: SessionUser) {
 
   if (revocable && sessionId) {
     const { prisma } = await import("@/lib/prisma");
-    await prisma.$executeRawUnsafe(
-      'INSERT INTO "UserSession" ("id", "userId", "expiresAt") VALUES ($1, $2, $3)',
-      sessionId,
-      user.id,
-      expiresAt,
-    );
+    await prisma.$transaction(async (tx) => {
+      let rotatedFromSessionId: string | null = null;
+      if (previousSessionId) {
+        const revoked = await tx.$executeRawUnsafe(
+          'UPDATE "UserSession" SET "revokedAt" = COALESCE("revokedAt", CURRENT_TIMESTAMP) WHERE "id" = $1 AND "revokedAt" IS NULL',
+          previousSessionId,
+        );
+        if (revoked === 1) rotatedFromSessionId = previousSessionId;
+      }
+      await tx.$executeRawUnsafe(
+        'INSERT INTO "UserSession" ("id", "userId", "expiresAt", "rotatedFromSessionId") VALUES ($1, $2, $3, $4)',
+        sessionId,
+        user.id,
+        expiresAt,
+        rotatedFromSessionId,
+      );
+    });
   }
-  const store = await cookies();
+
   store.set(COOKIE, token, {
     httpOnly: true,
     secure: process.env.COOKIE_SECURE === "true" || (process.env.NODE_ENV === "production" && process.env.COOKIE_SECURE !== "false"),
