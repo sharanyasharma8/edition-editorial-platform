@@ -91,6 +91,28 @@ outbox event and idempotent response in one transaction. `PUBLISH_NOW` and
 `SCHEDULE` require the latest explicit human approval for the exact current
 revision. Scheduled completion is a worker-only operation, not a BFF action.
 
+## Java public reader API
+
+| Method | Path | Authentication | Purpose |
+|---|---|---|---|
+| GET | `/public/v1/publications/:publicationSlug/articles` | Public read-only | List published immutable revisions; optional category, tag, q and limit filters |
+| GET | `/public/v1/publications/:publicationSlug/articles/:articleSlug` | Public read-only | Read one exact published immutable revision |
+
+These queries join `Article.publishedRevisionId` to `ArticleRevision.id`.
+They never resolve reader content from the mutable current revision or the
+legacy Article projection. The author/byline is read from the revision's
+frozen snapshot. List results include `publicationEpoch`, the durable
+`PublicationCacheEpoch.epoch` used by downstream cache invalidation.
+
+Next.js has a server-only adapter behind
+`EDITION_JAVA_READER_ENABLED=true`. It defaults off and requires
+`EDITION_USE_DB=true` plus the Java service URL. When enabled, Java read
+errors fail closed and do not fall back to Prisma. The Render Free profile
+remains on its current read path. The switch must remain off until V1–V9
+are adopted on the target database, the Java service is deployed and healthy,
+and public GraphQL/article/search/sitemap parity plus cache invalidation are
+independently verified.
+
 ## Java internal editorial command
 
 The OpenAPI 3.1 source of truth is `services/editorial-api/src/main/resources/openapi/editorial-api-v1.yaml`. It documents the private revision-save operation and its typed request, response and error schemas. TypeScript types are generated from this contract by `npm run generate:editorial-api`; `predev`, `pretypecheck` and `prebuild` run generation automatically. The generated declaration is intentionally ignored by Git because it is a reproducible build artifact.
