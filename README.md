@@ -205,7 +205,7 @@ The repository-root [`render.yaml`](./render.yaml) is a Render Blueprint. It def
 | Region | Singapore |
 | Plan | Free |
 | Health check | `/api/health` |
-| Content mode | Local JSON demo repository |
+| Content mode | Checked-in sample content; reader-facing preview |
 | AI mode | Deterministic in-app demo |
 | Additional services | None |
 
@@ -215,7 +215,7 @@ To create another deployment:
 2. Select **New → Blueprint** and connect this GitHub repository.
 3. Select the branch containing `render.yaml` (currently `deploy/edition-production-readiness`).
 4. Review the Blueprint. It should create exactly one Singapore-region Free web service—no database, Key Value store, worker, cron job, or persistent disk.
-5. Supply unique, long `DEMO_EDITOR_PASSWORD` and `DEMO_AUTHOR_PASSWORD` values when prompted. Keep them private. Render generates `SESSION_SECRET`.
+5. Render generates `SESSION_SECRET`. The Blueprint does not configure editor/author credentials. Production demo authentication is disabled; the Free service is a public reader preview, not an authenticated Studio deployment.
 6. Apply the Blueprint and follow the build/deploy logs in the Render dashboard.
 7. When the service shows **Live**, open its `onrender.com` URL and check `/api/health`. The health endpoint should return HTTP 200 and identify the `render-free-demo` profile.
 
@@ -229,7 +229,7 @@ Render Free is intended for hobby projects, previews, and experimentation—not 
 
 - Free web services spin down after **15 minutes without inbound traffic**. The next request wakes the service, typically in about a minute.
 - Render includes **750 Free instance hours per workspace per calendar month**. Other Free services in the same workspace use the same allowance.
-- The filesystem is ephemeral. Local CMS edits, article versions, uploaded media, and media manifests can be lost when the service spins down, restarts, or redeploys.
+- The filesystem is ephemeral and not durable. The current branch's Render profile has no public Studio login or configured editor/author credentials; do not use it for editorial data or uploads.
 - Free Render Postgres expires after 30 days; this Blueprint does not create a database.
 - There is no persistent disk, Redis, background worker, or scheduled-publishing process in this profile. Scheduled stories will not publish automatically.
 - Render can restart Free services at any time. Do not use the demo for real customer accounts or important editorial data.
@@ -238,17 +238,35 @@ See [Render's official Free instance documentation](https://render.com/docs/free
 
 ## Java editorial migration foundation
 
-The `services/editorial-api` directory contains a Java 21 / Spring Boot 4.2 modular-monolith foundation and Flyway V1–V6 schema migrations. It includes an internal editorial workflow policy, daylight-saving-safe publication-time resolver, strict article-content validator and a PostgreSQL-backed draft-revision command service. The command service saves complete immutable revisions with membership/assignment checks, optimistic concurrency, idempotency, and transactional audit/outbox records. It is not yet exposed as an HTTP command API and is not called by the Next.js BFF.
+The `services/editorial-api` module contains a Java 21 / Spring Boot 4.2 service with Spring MVC, JDBC, PostgreSQL, Actuator, Flyway V1–V7 and a non-root Docker image. It remains a staged architecture foundation: Next.js/Prisma is still the only active product writer and reader API.
 
-Next.js/Prisma remains the sole active application writer. Flyway is disabled by default. V1 creates a clean schema; an existing populated Prisma database must be backed up, schema-checked, explicitly baselined at version 1, and reconciled before V2–V6 are applied. CI has verified clean PostgreSQL installation and a synthetic populated legacy-schema upgrade; no real deployed database has been baselined or migrated.
+The Java domain includes a strict article-content validator, a daylight-saving-safe publication-time resolver, a pure workflow policy and a PostgreSQL-backed draft-revision command. Draft saves create complete immutable snapshots and SHA-256 hashes, recheck organization/publication membership and explicit author assignments, lock authorization and article rows, enforce aggregate-version concurrency and scoped idempotency, cancel relevant pending schedules, and write audit/outbox records in the same transaction. When editing a published story, the live reader projection and `publishedRevisionId` are preserved.
 
-Build the Java module from the repository root:
+The private Java command is exposed only to the server-side BFF:
+
+`POST /internal/v1/publications/{publicationId}/articles/{articleId}/revisions`
+
+It requires a short-lived, single-use HS256 service token with issuer `edition-next-bff`, audience `edition-editorial-api`, scope `editorial:write`, and a unique `jti` persisted in PostgreSQL. The subject comes from the signed token; Java rechecks stored membership and article assignment. OpenAPI 3.1 documents the contract, and TypeScript declarations are generated from it. The server-only Next.js helper is `src/lib/java-editorial-client.ts`; it derives the user from the existing session.
+
+**The endpoint and helper are not yet connected to the existing CMS routes or editor UI.** They do not replace Prisma or introduce dual writes. Session revocation is not integrated, and full create/review/approve/publish/schedule/unpublish/archive command parity, scheduler/outbox/cache workers, Java reader APIs and immutable-revision GraphQL/search migration are still outstanding.
+
+Flyway V1 is a clean-install schema matching the effective legacy Prisma schema; V2 adds tenancy, immutable revisions and durable delivery structures; V3 adds explicit contributor assignments; V4 defers revision-pointer constraints; V5 separates workflow state from reader visibility; V6 constrains assignments to publication membership; V7 adds one-time service-request nonce storage. The identifiers remain PostgreSQL TEXT values to preserve legacy CUIDs.
+
+**Migration evidence is synthetic, not production-data evidence.** Java CI run [47813320729](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47813320729) passed on source head `2273dfa13a5b3a9ff10b152d8a22742e1fef8fae`: 55 Java tests, zero failures/errors/skips, clean PostgreSQL V1–V7 installation, populated synthetic legacy upgrade through V7, all ten revision-save command scenarios, and service-token verification/replay tests. That Java result predates the later Compose/E2E environment-only changes; those changes do not modify Java sources.
+
+Run the Java module from the repository root:
 
 ```bash
 mvn -B -ntp -f services/editorial-api/pom.xml verify
 ```
 
-The separate Java CI workflow runs H2-backed tests and PostgreSQL 16 integration tests for V1–V6 clean installation, synthetic populated-schema upgrade, revision persistence, authorization, idempotency and immutable-history constraints. The 7 December 2026 Java run passed 46 tests with no failures/errors, including ten PostgreSQL command scenarios and the V1–V6 migration tests. The production persistence guard is also verified by the current web CI: local JSON is allowed in development, the explicit Render demo profile, and read-only static build generation; normal production runtime requires PostgreSQL and fails closed. For migration, reconciliation and rollback procedures, see [the database migration guide](./docs/DATABASE_MIGRATION.md).
+To include PostgreSQL integration tests, configure `EDITION_DATABASE_URL`, `EDITION_DATABASE_USERNAME` and `EDITION_DATABASE_PASSWORD` for a disposable database and run:
+
+```bash
+mvn -B -ntp -f services/editorial-api/pom.xml -Dedition.postgres.integration=true verify
+```
+
+See [the database migration guide](./docs/DATABASE_MIGRATION.md) for baseline, reconciliation and rollback procedures. No live Prisma database has been baselined or migrated, no Java production deployment/cutover has occurred, and no real source/target checksum report exists.
 
 ## Quality checks
 
