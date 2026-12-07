@@ -743,7 +743,7 @@ public class EditorialWorkflowCommandService {
                     true);
         } catch (JacksonException exception) {
             throw violation(WorkflowErrorCode.DATABASE_INVARIANT,
-                    "The stored workflow idempotency response could not be read.");
+                    "The stored workflow idempotency response could not be read: " + exception.getMessage());
         }
     }
 
