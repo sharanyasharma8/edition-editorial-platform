@@ -311,6 +311,7 @@ class FlywayLegacyUpgradeTest {
                       'Legacy Editor'
                     )
                     """);
+            connection.setSchema("public");
         }
     }
 
@@ -337,6 +338,7 @@ class FlywayLegacyUpgradeTest {
                 rejected = "55000".equals(exception.getSQLState());
             }
             assertThat(rejected).as("revision rows must be immutable").isTrue();
+            connection.setSchema("public");
         }
     }
 
@@ -355,12 +357,14 @@ class FlywayLegacyUpgradeTest {
                 rejected = "55000".equals(exception.getSQLState());
             }
             assertThat(rejected).as("legacy revision history must be immutable").isTrue();
+            connection.setSchema("public");
         }
     }
 
     private void dropSchema(String schema) throws SQLException {
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement()) {
+            connection.setSchema("public");
             statement.execute("DROP SCHEMA IF EXISTS \"" + schema + "\" CASCADE");
         }
     }
