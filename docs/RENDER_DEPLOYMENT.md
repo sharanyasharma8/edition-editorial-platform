@@ -78,4 +78,4 @@ Do not migrate valuable or pre-existing content into this profile until you have
 
 ## Moving beyond the free demo
 
-To retain CMS content and uploads, you need durable PostgreSQL and object storage. To add persistent local files, workers, cron jobs, or always-on compute, paid service types/plans are required. Review the cost before adding them; this guide intentionally provisions none of them.
+To retain CMS content and low-volume image uploads in the free portfolio profile, use the optional Neon PostgreSQL deployment. For larger media libraries, prefer a separately budgeted object-storage service rather than growing the database with binary data. Reliable backups, scheduled workers, always-on compute and production recovery guarantees require infrastructure beyond these free tiers. This guide intentionally provisions no paid resources.
