@@ -27,3 +27,14 @@ export function shouldEnableDatabaseSessionRevocation(
   }
   return true;
 }
+
+export function isSessionRevocationEnabled(
+  enabled = process.env.EDITION_SESSION_REVOCATION_ENABLED,
+  databaseEnabled = process.env.EDITION_USE_DB,
+): boolean {
+  if (enabled !== "true") return false;
+  if (databaseEnabled !== "true") {
+    throw new Error("Database session revocation requires EDITION_USE_DB=true.");
+  }
+  return true;
+}
