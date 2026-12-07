@@ -58,6 +58,8 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       CRON_SECRET: ${CRON_SECRET:-local-cron-secret-change-before-launch}
       EDITION_USE_DB: "true"
+      DEMO_EDITOR_PASSWORD: ${DEMO_EDITOR_PASSWORD:-edition-demo-pass}
+      DEMO_AUTHOR_PASSWORD: ${DEMO_AUTHOR_PASSWORD:-author-demo-pass}
       DATABASE_URL: postgresql://edition:edition_local_pw@db:5432/edition?schema=public
       REDIS_URL: redis://redis:6379
       AI_SERVICE_URL: http://ai:8001
