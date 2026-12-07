@@ -43,10 +43,10 @@ class FlywayCleanDatabaseTest {
         Integer successfulMigrations = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                 FROM public.flyway_schema_history
-                WHERE success = TRUE AND version IN ('1', '2', '3', '4', '5', '6', '7')
+                WHERE success = TRUE AND version IN ('1', '2', '3', '4', '5', '6', '7', '8')
                 """, Integer.class);
 
-        assertThat(successfulMigrations).isEqualTo(7);
+        assertThat(successfulMigrations).isEqualTo(8);
 
         Integer fullRevisionColumns = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
@@ -70,11 +70,11 @@ class FlywayCleanDatabaseTest {
                     'Organization', 'OrganizationMembership', 'PublicationMembership',
                     'PublicationInvitation', 'UserSession', 'ArticleRevision', 'ArticleRevisionApproval',
                     'ScheduledPublicationJob', 'TransactionalOutbox',
-                    'OutboxConsumerReceipt', 'EditorialAuditEvent', 'CommandIdempotency', 'ArticleContributorAssignment', 'ServiceRequestNonce'
+                    'OutboxConsumerReceipt', 'EditorialAuditEvent', 'CommandIdempotency', 'ArticleContributorAssignment', 'ServiceRequestNonce', 'PublicationCacheEpoch'
                   )
                 """, Integer.class);
 
-        assertThat(tenantTables).isEqualTo(14);
+        assertThat(tenantTables).isEqualTo(15);
 
         Integer deferredRevisionPointers = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
