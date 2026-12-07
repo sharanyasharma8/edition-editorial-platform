@@ -6,6 +6,12 @@ import seedArticles from "@/data/articles.json";
 import type { Article, ArticleStatus, ArticleVersion, BrandSlug } from "@/lib/types";
 import { isBrandSlug } from "@/lib/brands";
 import { invalidateEditorialCache } from "@/lib/cache";
+import { isJavaReaderEnabled } from "@/lib/reader-policy";
+import {
+  getPublishedArticleFromJava,
+  listPublishedArticlesFromJava,
+  type JavaPublishedArticle,
+} from "@/lib/java-reader-client";
 
 const localStore = path.join(process.cwd(), "src/data/local-content.json");
 const versionStore = path.join(process.cwd(), "src/data/local-versions.json");
@@ -45,9 +51,49 @@ async function prismaClient(options: { allowBuildReadFallback?: boolean } = {}) 
   return mod.prisma;
 }
 
+function mapJavaPublishedArticle(row: JavaPublishedArticle): Article {
+  if (!isBrandSlug(row.brand)) {
+    throw new Error("The Java reader returned an unknown publication slug.");
+  }
+  return {
+    id: row.id,
+    slug: row.slug,
+    brand: row.brand,
+    title: row.title,
+    dek: row.dek,
+    category: row.category,
+    tags: row.tags,
+    galleryImages: row.galleryImages,
+    heroImage: row.heroImage,
+    heroAlt: row.heroAlt,
+    imageCredit: row.imageCredit,
+    author: row.author,
+    publishedAt: row.publishedAt,
+    updatedAt: row.updatedAt,
+    readMinutes: row.readMinutes,
+    featured: row.featured,
+    status: "PUBLISHED",
+    body: row.body,
+  };
+}
+
 export async function listArticles(options: {
   brand?: BrandSlug; status?: ArticleStatus; query?: string; category?: string; tag?: string; limit?: number;
 } = {}): Promise<Article[]> {
+  if ((!options.status || options.status === "PUBLISHED") && isJavaReaderEnabled()) {
+    try {
+      const page = await listPublishedArticlesFromJava(options.brand ?? "edit", {
+        category: options.category,
+        tag: options.tag,
+        query: options.query,
+        limit: options.limit,
+      });
+      return page.items.map(mapJavaPublishedArticle);
+    } catch (error) {
+      console.error("[edition] Java published-article query failed.", error);
+      throw new Error("Editorial content is temporarily unavailable.");
+    }
+  }
   const prisma = await prismaClient({ allowBuildReadFallback: true });
   if (prisma) {
     try {
@@ -90,6 +136,15 @@ export async function listArticles(options: {
 }
 
 export async function getArticle(brand: BrandSlug, slug: string): Promise<Article | null> {
+  if (isJavaReaderEnabled()) {
+    try {
+      const article = await getPublishedArticleFromJava(brand, slug);
+      return article ? mapJavaPublishedArticle(article) : null;
+    } catch (error) {
+      console.error("[edition] Java published-article lookup failed.", error);
+      throw new Error("Editorial content is temporarily unavailable.");
+    }
+  }
   const rows = await listArticles({ brand, status: "PUBLISHED" });
   return rows.find((article) => article.slug === slug) ?? null;
 }
