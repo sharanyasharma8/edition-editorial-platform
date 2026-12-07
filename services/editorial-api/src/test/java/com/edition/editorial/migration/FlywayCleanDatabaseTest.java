@@ -19,7 +19,7 @@ class FlywayCleanDatabaseTest {
 
     @Test
     void appliesTheLegacyCompatibleSchemaAndPreservesTextIdentifiers() {
-        Integer tableCount = jdbcTemplate.queryForObject("""
+        Integer legacyTableCount = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                 FROM information_schema.tables
                 WHERE table_schema = 'public'
@@ -28,7 +28,7 @@ class FlywayCleanDatabaseTest {
                   )
                 """, Integer.class);
 
-        assertThat(tableCount).isEqualTo(6);
+        assertThat(legacyTableCount).isEqualTo(6);
 
         String articleIdType = jdbcTemplate.queryForObject("""
                 SELECT data_type
@@ -40,12 +40,54 @@ class FlywayCleanDatabaseTest {
 
         assertThat(articleIdType).isEqualTo("text");
 
-        Integer successfulBaseline = jdbcTemplate.queryForObject("""
+        Integer successfulMigrations = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                 FROM flyway_schema_history
-                WHERE version = '1' AND success = TRUE
+                WHERE success = TRUE AND version IN ('1', '2')
                 """, Integer.class);
 
-        assertThat(successfulBaseline).isEqualTo(1);
+        assertThat(successfulMigrations).isEqualTo(2);
+
+        Integer fullRevisionColumns = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'ArticleRevision'
+                  AND column_name IN (
+                    'slug', 'title', 'dek', 'category', 'tags', 'body',
+                    'heroImage', 'heroAlt', 'imageCredit', 'galleryImages',
+                    'readMinutes', 'featured', 'seoMetadata', 'contentHash'
+                  )
+                """, Integer.class);
+
+        assertThat(fullRevisionColumns).isEqualTo(14);
+
+        Integer tenantTables = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM information_schema.tables
+                WHERE table_schema = 'public'
+                  AND table_name IN (
+                    'Organization', 'PublicationMembership', 'PublicationInvitation',
+                    'UserSession', 'ArticleRevision', 'ArticleRevisionApproval',
+                    'ScheduledPublicationJob', 'TransactionalOutbox',
+                    'OutboxConsumerReceipt', 'EditorialAuditEvent', 'CommandIdempotency'
+                  )
+                """, Integer.class);
+
+        assertThat(tenantTables).isEqualTo(11);
+
+        String publicationTimeZoneType = jdbcTemplate.queryForObject("""
+                SELECT data_type
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'Publication'
+                  AND column_name = 'timeZone'
+                """, String.class);
+
+        assertThat(publicationTimeZoneType).isEqualTo("character varying");
+
+        Integer seededRevisionCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM \"ArticleRevision\"", Integer.class);
+        assertThat(seededRevisionCount).isZero();
     }
 }
