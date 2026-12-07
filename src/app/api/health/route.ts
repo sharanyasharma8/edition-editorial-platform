@@ -31,7 +31,15 @@ export async function GET() {
     checks.redis = true;
     skippedDependencies.push("redis-cache (PostgreSQL rate-limit fallback)");
   } else {
-    checks.redis = await checkRedisConnection();
+    const redisHealthy = await checkRedisConnection();
+    if (!redisHealthy && process.env.EDITION_USE_DB === "true") {
+      // Redis only accelerates caches. The database-backed limiter remains
+      // available, so a missing cache must not make the whole app unready.
+      checks.redis = true;
+      skippedDependencies.push("redis-cache (PostgreSQL rate-limit fallback)");
+    } else {
+      checks.redis = redisHealthy;
+    }
   }
 
   if (process.env.AI_SERVICE_URL) {
