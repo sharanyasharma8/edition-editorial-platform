@@ -70,11 +70,11 @@ class FlywayCleanDatabaseTest {
                     'Organization', 'OrganizationMembership', 'PublicationMembership',
                     'PublicationInvitation', 'UserSession', 'ArticleRevision', 'ArticleRevisionApproval',
                     'ScheduledPublicationJob', 'TransactionalOutbox',
-                    'OutboxConsumerReceipt', 'EditorialAuditEvent', 'CommandIdempotency', 'ArticleContributorAssignment'
+                    'OutboxConsumerReceipt', 'EditorialAuditEvent', 'CommandIdempotency', 'ArticleContributorAssignment', 'ServiceRequestNonce'
                   )
                 """, Integer.class);
 
-        assertThat(tenantTables).isEqualTo(13);
+        assertThat(tenantTables).isEqualTo(14);
 
         Integer deferredRevisionPointers = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
