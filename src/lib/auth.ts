@@ -97,7 +97,9 @@ export async function createSession(user: SessionUser) {
     if (previousToken) {
       try {
         const { payload } = await verifySessionToken(previousToken);
-        if (typeof payload.sid === "string") previousSessionId = payload.sid;
+        if (payload.id === user.id && typeof payload.sid === "string") {
+          previousSessionId = payload.sid;
+        }
       } catch {
         // An invalid or expired prior cookie is not a source of authority.
       }
@@ -116,8 +118,9 @@ export async function createSession(user: SessionUser) {
       let rotatedFromSessionId: string | null = null;
       if (previousSessionId) {
         const revoked = await tx.$executeRawUnsafe(
-          'UPDATE "UserSession" SET "revokedAt" = COALESCE("revokedAt", CURRENT_TIMESTAMP) WHERE "id" = $1 AND "revokedAt" IS NULL',
+          'UPDATE "UserSession" SET "revokedAt" = COALESCE("revokedAt", CURRENT_TIMESTAMP) WHERE "id" = $1 AND "userId" = $2 AND "revokedAt" IS NULL',
           previousSessionId,
+          user.id,
         );
         if (revoked === 1) rotatedFromSessionId = previousSessionId;
       }
