@@ -1,6 +1,6 @@
 # Database migration and reconciliation guide
 
-**Current stage:** Flyway V1–V7 are implemented and covered by PostgreSQL CI clean-install and populated synthetic-fixture tests. No real deployed Prisma database has been baselined, modified, reconciled or cut over. No real deployed Prisma database has been baselined, modified, reconciled or cut over.
+**Current stage:** Flyway V1–V8 are implemented and covered by PostgreSQL CI clean-install and populated synthetic-fixture tests. No real deployed Prisma database has been baselined, modified, reconciled or cut over. No real deployed Prisma database has been baselined, modified, reconciled or cut over.
 
 ## Legacy schema inventory
 
@@ -35,6 +35,7 @@ The legacy `scheduledAt`, `publishedAt`, `createdAt` and `updatedAt` fields are 
 | V5 | `V5__separate_workflow_state_from_reader_visibility.sql` | Adds `Article.workflowStatus`, preserving legacy `Article.status` and content columns as a reader projection during the Next.js/Prisma transition |
 | V6 | `V6__constrain_article_assignments_to_publication_membership.sql` | Requires each explicit article assignment to reference an existing publication membership |
 | V7 | `V7__add_single_use_service_request_nonces.sql` | Stores one-time service-token `jti` values and expiry times so replayed BFF assertions are rejected without storing bearer tokens or signatures |
+| V8 | `V8__add_publication_cache_epochs.sql` | Adds a monotonic per-publication cache epoch, seeded at zero for existing publications and advanced idempotently by the outbox consumer |
 
 Flyway is disabled by default (`EDITION_FLYWAY_ENABLED=false`). `baseline-on-migrate` is false and Flyway clean is disabled. An application startup must not silently adopt or mutate a live Prisma database.
 
@@ -146,4 +147,15 @@ No production row counts, data hashes, baseline operation, restore duration or c
 
 `V7__add_single_use_service_request_nonces.sql` creates `ServiceRequestNonce(jti, expiresAt, createdAt)`. It contains no bearer token or signature. The Java internal-authentication filter inserts a verified service-token `jti` with its expiry before invoking the controller; a duplicate key is rejected as a replay. Expired rows are removed during authenticated internal requests, and the expiry index supports cleanup.
 
-The clean PostgreSQL test and populated V1-to-latest fixture include V7. This verifies schema creation and the one-time replay table's availability. It is not a production token-throughput or race/load test.
+The clean PostgreSQL test and populated V1-to-latest fixture include V7 and V8. V8 seeds one cache-epoch row per legacy publication. This verifies schema creation and the one-time replay table's availability. It is not a production token-throughput or race/load test.
+
+
+## V8 — durable publication cache epoch
+
+The outbox consumer `publication-cache-epoch-v1` inserts a durable
+`OutboxConsumerReceipt` and increments `PublicationCacheEpoch.epoch` in the
+same transaction. A retry after commit sees the receipt and cannot increment
+the same event twice. The epoch is a durable invalidation cursor, not a claim
+that every existing Next.js cache or reader route has migrated to Java. The
+Next.js/Prisma reader remains active until its query and cache behavior are
+migrated and verified as part of the controlled cutover.
