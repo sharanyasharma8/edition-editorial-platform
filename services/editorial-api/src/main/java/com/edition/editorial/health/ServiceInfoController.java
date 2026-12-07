@@ -34,6 +34,6 @@ public class ServiceInfoController {
         return Map.of(
                 "service", "edition-editorial-api",
                 "version", serviceVersion,
-                "editorialCommands", "not-yet-enabled");
+                "editorialCommands", "internal-bff-only");
     }
 }
