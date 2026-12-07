@@ -55,7 +55,7 @@ public class EditorialSchedulerWorker {
         this.transactions = new TransactionTemplate(transactionManager);
     }
 
-    @Scheduled(fixedDelayString = "\${edition.scheduler.poll-delay-ms:5000}")
+    @Scheduled(fixedDelayString = "${edition.scheduler.poll-delay-ms:5000}")
     public void poll() {
         String owner = "scheduler-" + UUID.randomUUID().toString().replace("-", "");
         List<String> jobIds = transactions.execute(status -> claimBatch(owner));
