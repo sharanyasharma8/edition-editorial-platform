@@ -161,3 +161,19 @@ Flyway V8 creates and seeds `PublicationCacheEpoch`. Neither worker should be
 enabled until V1–V8 have been adopted and the service has a verified database
 connection. Local tests call the workers directly against disposable
 PostgreSQL fixtures; they do not imply that a worker has been deployed.
+
+## Create-draft command
+
+The private BFF-only route
+`POST /internal/v1/publications/{publicationId}/articles` creates a new
+unpublished draft and its first immutable revision. It checks active
+organization/publication membership, enforces publication-scoped slug
+uniqueness, creates a deterministic account-backed Author profile for the
+creator without guessing legacy Author identities, assigns an author creator
+to their new story, and records the immutable revision, audit event, outbox
+event and idempotency response in one PostgreSQL transaction. The command
+always returns DRAFT and does not approve or publish content.
+
+The Next.js server-only helper `createDraftArticleInJava` issues the normal
+single-use BFF token. The active create-story route remains on Prisma until a
+complete, reviewed single-writer cutover.
