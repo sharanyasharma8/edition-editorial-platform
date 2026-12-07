@@ -111,3 +111,14 @@ A release that claims durable editorial operation must include:
 - a clear deployed commit, database version and service-health evidence.
 
 A passing compile or demo deployment alone is not production readiness.
+
+
+## Java internal service-key configuration
+
+For a durable profile only, generate at least 32 cryptographically random bytes and Base64-encode them. Provide the exact same value to:
+- Next.js: `EDITION_BFF_HMAC_SECRET_BASE64`
+- Java: `EDITION_SERVICE_AUTH_SECRET_BASE64`
+
+Keep the values in each platform's secret manager. Never print them in build logs, health endpoints or exception traces. Require HTTPS for the production BFF-to-Java hop. The Render Free demo does not deploy Java and must not receive this key.
+
+The Next.js BFF helper issues a 45-second, one-use request token and fetches Java with `no-store`, redirects disabled and a five-second timeout. Java rejects a replayed `jti`. A missing key disables the internal command endpoint by failing closed. Rotation requires coordinated deployment of both services; rotate by deploying the new shared key to both sides in one maintenance window, then invalidate the prior key.
