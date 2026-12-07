@@ -61,7 +61,7 @@ mvn -B -ntp -f services/editorial-api/pom.xml \
   -Dedition.postgres.integration=true verify
 ```
 
-The opt-in run applies Flyway V1–V11 to a clean `public` schema and verifies the legacy tables, TEXT identifiers, revision metadata fields, tenant/delivery tables, deferred revision-pointer constraints, assignment-membership foreign key, `workflowStatus` column `RateLimitBucket` and media `BYTEA` storage.
+The opt-in run applies Flyway V1–V11 to a clean `public` schema and verifies the legacy tables, TEXT identifiers, revision metadata fields, tenant/delivery tables, deferred revision-pointer constraints, assignment-membership foreign key, `workflowStatus` column, `RateLimitBucket` table and media `BYTEA` storage.
 
 The same PostgreSQL job runs a separate populated-fixture upgrade test: it creates an isolated schema, applies V1, inserts representative legacy rows for two publications, editor and author identities, published and scheduled articles, a partial old version and media metadata, then applies V2–V11. It verifies preserved identifiers/content/relationships, explicit published-revision provenance, no inferred author publication membership, no fabricated historic audit/outbox rows, no auto-created schedule job, and append-only revision history. This is a synthetic migration test, not a production-data rehearsal.
 
