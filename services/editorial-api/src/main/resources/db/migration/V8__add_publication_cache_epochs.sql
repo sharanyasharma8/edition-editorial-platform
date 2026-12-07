@@ -14,3 +14,20 @@ CREATE TABLE "PublicationCacheEpoch" (
 
 INSERT INTO "PublicationCacheEpoch" ("publicationId", "epoch")
 SELECT "id", 0 FROM "Publication";
+
+
+-- New publications created after V8 must receive a durable cache cursor too.
+CREATE OR REPLACE FUNCTION ensure_publication_cache_epoch()
+RETURNS TRIGGER AS $$
+BEGIN
+    INSERT INTO "PublicationCacheEpoch" ("publicationId", "epoch")
+    VALUES (NEW."id", 0)
+    ON CONFLICT ("publicationId") DO NOTHING;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER "Publication_create_cache_epoch_trigger"
+AFTER INSERT ON "Publication"
+FOR EACH ROW
+EXECUTE FUNCTION ensure_publication_cache_epoch();
