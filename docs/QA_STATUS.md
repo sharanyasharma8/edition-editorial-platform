@@ -197,3 +197,22 @@ PR #3 and PR #4 are merged into `main`. The latest main-branch CI includes a rea
 9. Only then perform a controlled single-writer cutover: stop Prisma writes/migrations in the same release Java becomes the sole writer. Do not dual-write or silently fall back to JSON.
 
 PR #4 is merged, but the merge is only the tested migration foundation. The current Next.js/Prisma application remains the active product and sole write authority. No Java production deployment, real-data baseline, or writer cutover has occurred.
+
+
+## PR #5 — Java workflow and durable worker implementation (7 December 2026)
+
+Branch: `architecture/edition-2.0-workflow-parity`  
+PR: [#5 — transactional workflow command parity](https://github.com/sharanyasharma8/edition-editorial-platform/pull/5)
+
+The branch adds database-backed Java workflow commands, a private BFF endpoint,
+Flyway V8 publication cache epochs, a leased scheduled-publication worker and
+an idempotent outbox cache-epoch consumer. PostgreSQL tests cover authorization,
+approval, exact-revision publishing, schedule creation/cancellation, archive
+and restore, idempotency, concurrency, scheduler approval checks, worker leases,
+manual-review routing, and outbox receipts/cache epoch advancement.
+
+**Do not treat this section as a passed release report until the current PR's
+Java/PostgreSQL and full application workflows have completed successfully.**
+The workflow workers are disabled unless `EDITION_WORKERS_ENABLED=true`;
+they are not deployed or connected to current CMS routes in the Render Free
+demo. The current active product writer remains Next.js/Prisma.
