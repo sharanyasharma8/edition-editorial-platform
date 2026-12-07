@@ -13,9 +13,9 @@ Each publication has its own identity while sharing the same Next.js application
 
 ## Project status
 
-EDITION is deployed as a **Render Free portfolio demo** at the URL above. The Render dashboard showed the service as **Live** on commit `254396c`, and the owner-provided `/api/health` response reported `status: ok` with the `render-free-demo` profile on 1 December 2026. This confirms the service started and its app health endpoint responded. The response separately lists `database`, `redis`, and `ai-service` under `skippedDependencies`; those optional services are not provisioned in this Free profile. Reader-page, login, CMS-write, and upload smoke tests remain to be completed.
+EDITION is deployed as a **Render Free portfolio demo** at the URL above. The Render dashboard showed the service as **Live** on commit `254396c`, and the owner-provided `/api/health` response reported `status: ok` with the `render-free-demo` profile on 1 December 2026. This confirms the service started and its app health endpoint responded. The response separately lists `database`, `redis`, and `ai-service` under `skippedDependencies`; those optional services are not provisioned in this Free profile. Reader-page smoke testing remains to be completed. The public Render Free profile is intentionally reader-only: production demo login is disabled, no editor/author credentials are deployed, and there is no database-backed user store in that profile.
 
-This profile intentionally uses checked-in sample content, local JSON demo storage, and deterministic in-app AI responses. It does not provision a database, Redis, a separate AI service, a background worker, scheduled publishing, or persistent disk. It is suitable for demonstrating the product, not for storing important editorial data or operating a production publication.
+This profile serves checked-in sample content and deterministic in-app AI responses. It does not provision a database, Redis, a separate AI service, a background worker, scheduled publishing, or persistent disk. Production demo authentication is disabled and local JSON writes fail closed, so the public service is a reader-facing preview, not a usable editorial CMS or a production publication.
 
 - [Render deployment guide](./docs/RENDER_DEPLOYMENT.md)
 - [QA status and verification evidence](./docs/QA_STATUS.md)
@@ -122,7 +122,7 @@ Copy-Item .env.example .env.local
 Edit `.env.local` before starting the app:
 
 - Set `SESSION_SECRET` to a long, random value.
-- Set `ENABLE_DEMO_AUTH=true` to enable local demo logins.
+- Demo login is enabled automatically only when `NODE_ENV` is not `production`. There is no production override.
 - Keep `EDITION_USE_DB=false` for the local JSON demo.
 - Keep `AI_PROVIDER=demo` for deterministic AI suggestions.
 
@@ -144,7 +144,7 @@ The example environment file contains these local-only defaults:
 | Editor | `editor@edition.studio` | `edition-demo-pass` |
 | Author | `author@edition.studio` | `author-demo-pass` |
 
-You can replace the email addresses and passwords with `DEMO_EDITOR_EMAIL`, `DEMO_EDITOR_PASSWORD`, `DEMO_AUTHOR_EMAIL`, and `DEMO_AUTHOR_PASSWORD`. Do not use the example passwords on a public deployment. Render asks for separate private editor and author passwords through Blueprint configuration; they are not stored in this README.
+You can replace the local email addresses and passwords with `DEMO_EDITOR_EMAIL`, `DEMO_EDITOR_PASSWORD`, `DEMO_AUTHOR_EMAIL`, and `DEMO_AUTHOR_PASSWORD`. These demo identities are rejected in production regardless of configuration. The Render Free Blueprint does not create public editor or author credentials.
 
 ### Optional: run the full Docker Compose stack
 
