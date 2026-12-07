@@ -38,6 +38,7 @@ class PublishedArticleQueryServiceIntegrationTest {
         assertThat(result.author().name()).isEqualTo("Byline at approval");
         assertThat(result.author().slug()).isEqualTo("author-at-approval");
         assertThat(result.tags()).containsExactly("Culture");
+        assertThat(result.galleryImages()).hasSize(1);
         assertThat(result.status()).isEqualTo("PUBLISHED");
 
         PublishedArticlePage page = queryService.list(
@@ -75,7 +76,9 @@ class PublishedArticleQueryServiceIntegrationTest {
         String articleId = "art_" + suffix;
         String publishedRevisionId = "rev_" + suffix + "_published";
         String draftRevisionId = "rev_" + suffix + "_draft";
-        String publishedAt = "2026-12-01T09:00:00Z";
+        String scheduledArticleId = "art_" + token();
+        String scheduledRevisionId = "rev_" + token();
+        Instant publishedAt = Instant.parse("2026-12-01T09:00:00Z");
 
         jdbc.update("""
                 INSERT INTO "Publication" (
@@ -97,77 +100,78 @@ class PublishedArticleQueryServiceIntegrationTest {
                 """,
                 authorId);
 
-        insertRevision(
-                publishedRevisionId,
+        // The row's mutable projection/current pointer represents a newer draft.
+        // The public pointer deliberately stays on the older, approved revision.
+        insertArticle(
                 articleId,
-                "approved-version",
-                "Approved immutable headline",
-                "The approved deck",
-                "Approved revision body. This is the only public copy.",
-                "The image alt text from the approved revision",
-                "Byline at approval",
-                "author-at-approval",
-                "Historic role",
-                "Historic bio",
-                "https://images.example.test/approval-avatar.jpg",
-                Timestamp.from(Instant.parse(publishedAt)));
-        insertRevision(
-                draftRevisionId,
-                articleId,
-                "working-draft",
-                "Newer unapproved draft headline",
-                "Private draft deck",
-                "Private draft body that must not appear to readers.",
-                "Private draft image alt text",
-                "Current author profile",
-                "current-author-profile",
-                "Contributor",
-                "Current profile bio",
-                "https://images.example.test/current-avatar.jpg",
-                Timestamp.from(Instant.parse("2026-12-07T10:00:00Z")));
-
-        jdbc.update("""
-                INSERT INTO "Article" (
-                    "id", "slug", "title", "dek", "category", "tags", "galleryImages",
-                    "heroImage", "heroAlt", "imageCredit", "readMinutes", "featured",
-                    "status", "body", "publishedAt", "createdAt", "updatedAt",
-                    "publicationId", "authorId", "aggregateVersion", "currentRevisionId",
-                    "publishedRevisionId", "approvedRevisionId", "scheduledRevisionId",
-                    "workflowStatus"
-                ) VALUES (
-                    ?, 'working-draft', 'Mutable current projection', 'Current deck',
-                    'Culture', ARRAY['Culture'], '[]'::jsonb,
-                    'https://images.example.test/current.jpg', 'Mutable projection image alt',
-                    'Current projection credit', 3, false,
-                    'PUBLISHED', 'Mutable projection content.',
-                    ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
-                    ?, ?, 2, ?, ?, ?, NULL, 'DRAFT'
-                )
-                """,
-                articleId,
-                Timestamp.from(Instant.parse(publishedAt)),
                 publicationId,
                 authorId,
+                "working-draft",
+                "Mutable current projection",
+                "Current deck",
+                "PUBLISHED",
+                "DRAFT",
+                Timestamp.from(publishedAt),
                 draftRevisionId,
                 publishedRevisionId,
-                publishedRevisionId);
-
-        String draftOnlyId = "art_" + token();
-        String draftOnlyRevisionId = "rev_" + token();
+                publishedRevisionId,
+                null);
         insertRevision(
-                draftOnlyRevisionId,
-                draftOnlyId,
+                publishedRevisionId, articleId, authorId, 1, "approved-version",
+                "Approved immutable headline", "The approved deck",
+                "Approved revision body. This is the only public copy.",
+                "The image alt text from the approved revision",
+                "Byline at approval", "author-at-approval", "Historic role",
+                "Historic bio", "https://images.example.test/approval-avatar.jpg",
+                Timestamp.from(publishedAt));
+        insertRevision(
+                draftRevisionId, articleId, authorId, 2, "working-draft",
+                "Newer unapproved draft headline", "Private draft deck",
+                "Private draft body that must not appear to readers.",
+                "Private draft image alt text",
+                "Current author profile", "current-author-profile", "Contributor",
+                "Current profile bio", "https://images.example.test/current-avatar.jpg",
+                Timestamp.from(Instant.parse("2026-12-07T10:00:00Z")));
+
+        insertArticle(
+                scheduledArticleId,
+                publicationId,
+                authorId,
                 "scheduled-story",
                 "Scheduled headline",
                 "Scheduled deck",
-                "Scheduled body.",
+                "SCHEDULED",
+                "SCHEDULED",
+                null,
+                scheduledRevisionId,
+                null,
+                null,
+                scheduledRevisionId);
+        insertRevision(
+                scheduledRevisionId, scheduledArticleId, authorId, 1, "scheduled-story",
+                "Scheduled headline", "Scheduled deck", "Scheduled body.",
                 "Scheduled alt text",
-                "Current author profile",
-                "current-author-profile",
-                "Contributor",
-                "Current profile bio",
-                "https://images.example.test/current-avatar.jpg",
+                "Current author profile", "current-author-profile", "Contributor",
+                "Current profile bio", "https://images.example.test/current-avatar.jpg",
                 Timestamp.from(Instant.parse("2026-12-07T10:00:00Z")));
+
+        return new Fixture(publicationSlug, articleId);
+    }
+
+    private void insertArticle(
+            String articleId,
+            String publicationId,
+            String authorId,
+            String slug,
+            String title,
+            String dek,
+            String status,
+            String workflowStatus,
+            Timestamp publishedAt,
+            String currentRevisionId,
+            String publishedRevisionId,
+            String approvedRevisionId,
+            String scheduledRevisionId) {
         jdbc.update("""
                 INSERT INTO "Article" (
                     "id", "slug", "title", "dek", "category", "tags", "galleryImages",
@@ -177,27 +181,34 @@ class PublishedArticleQueryServiceIntegrationTest {
                     "publishedRevisionId", "approvedRevisionId", "scheduledRevisionId",
                     "workflowStatus"
                 ) VALUES (
-                    ?, 'scheduled-story', 'Scheduled headline', 'Scheduled deck',
-                    'Culture', ARRAY['Culture'], '[]'::jsonb,
-                    'https://images.example.test/scheduled.jpg', 'Scheduled alt text',
-                    'Scheduled credit', 3, false,
-                    'SCHEDULED', 'Scheduled body.', NULL,
+                    ?, ?, ?, ?, 'Culture', ARRAY['Culture'], '[]'::jsonb,
+                    'https://images.example.test/current.jpg', 'Mutable projection image alt',
+                    'Current projection credit', 3, false,
+                    ?::"ArticleStatus", 'Mutable projection content.', ?,
                     CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
-                    ?, ?, 1, ?, NULL, NULL, ?, 'SCHEDULED'
+                    ?, ?, 2, ?, ?, ?, ?, ?::"ArticleStatus"
                 )
                 """,
-                draftOnlyId,
+                articleId,
+                slug,
+                title,
+                dek,
+                status,
+                publishedAt,
                 publicationId,
                 authorId,
-                draftOnlyRevisionId,
-                draftOnlyRevisionId);
-
-        return new Fixture(publicationSlug, articleId);
+                currentRevisionId,
+                publishedRevisionId,
+                approvedRevisionId,
+                scheduledRevisionId,
+                workflowStatus);
     }
 
     private void insertRevision(
             String revisionId,
             String articleId,
+            String authorId,
+            int revisionNumber,
             String slug,
             String title,
             String dek,
@@ -226,14 +237,14 @@ class PublishedArticleQueryServiceIntegrationTest {
                 """,
                 revisionId,
                 articleId,
-                slug.endsWith("draft") ? 2 : 1,
+                revisionNumber,
                 slug,
                 title,
                 dek,
                 body,
                 heroAlt,
                 "e".repeat(64),
-                "aut_reader_fixture",
+                authorId,
                 authorName,
                 authorSlug,
                 authorRole,
