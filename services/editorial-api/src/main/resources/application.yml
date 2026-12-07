@@ -1,0 +1,49 @@
+spring:
+  application:
+    name: edition-editorial-api
+    version: 0.1.0-SNAPSHOT
+  datasource:
+    url: ${EDITION_DATABASE_URL:jdbc:postgresql://localhost:5432/edition}
+    username: ${EDITION_DATABASE_USERNAME:edition}
+    password: ${EDITION_DATABASE_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${EDITION_DB_POOL_SIZE:8}
+      minimum-idle: 1
+      connection-timeout: 3000
+      validation-timeout: 2000
+  flyway:
+    enabled: ${EDITION_FLYWAY_ENABLED:false}
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    clean-disabled: true
+
+server:
+  port: ${SERVER_PORT:8081}
+  shutdown: graceful
+
+spring.lifecycle:
+  timeout-per-shutdown-phase: 20s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  info:
+    env:
+      enabled: false
+    java:
+      enabled: true
+    os:
+      enabled: false
