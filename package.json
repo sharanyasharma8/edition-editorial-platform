@@ -20,7 +20,11 @@
     "lighthouse": "lhci autorun",
     "check": "npm run typecheck && npm run lint && npm run test",
     "test:coverage": "vitest run --coverage",
-    "db:migrate": "prisma migrate deploy"
+    "db:migrate": "prisma migrate deploy",
+    "generate:editorial-api": "npx --yes openapi-typescript@7.13.0 services/editorial-api/src/main/resources/openapi/editorial-api-v1.yaml -o src/lib/generated/editorial-api.d.ts",
+    "predev": "npm run generate:editorial-api",
+    "prebuild": "npm run generate:editorial-api",
+    "pretypecheck": "npm run generate:editorial-api"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.922.0",
