@@ -46,7 +46,7 @@ public class EditorialOutboxWorker {
         this.transactions = new TransactionTemplate(transactionManager);
     }
 
-    @Scheduled(fixedDelayString = "\${edition.outbox.poll-delay-ms:5000}")
+    @Scheduled(fixedDelayString = "${edition.outbox.poll-delay-ms:5000}")
     public void poll() {
         String owner = "outbox-" + UUID.randomUUID().toString().replace("-", "");
         List<String> eventIds = transactions.execute(status -> claimBatch(owner));
