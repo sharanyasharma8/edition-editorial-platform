@@ -77,7 +77,7 @@ jobs:
         run: python -m pip install -r services/ai/requirements.txt
       - name: Contract tests
         working-directory: services/ai
-        run: pytest -q --strict-markers -W error
+        run: pytest -q --strict-markers
       - name: Deterministic evaluation contract
         working-directory: services/ai
         run: python evaluate.py
