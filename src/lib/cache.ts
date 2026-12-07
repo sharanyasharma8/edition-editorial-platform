@@ -50,7 +50,65 @@ export interface RateLimitResult {
   unavailable?: boolean;
 }
 
-/** Shared Redis fixed-window limiter with a process-local fallback for development. */
+async function consumePostgresRateLimit(
+  key: string,
+  limit: number,
+  windowSeconds: number,
+): Promise<RateLimitResult> {
+  try {
+    const { prisma } = await import("@/lib/prisma");
+    const bucket = await prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ count: number; retryAfterSeconds: number }>>`
+        INSERT INTO "RateLimitBucket" ("key", "count", "windowStartedAt", "expiresAt")
+        VALUES (
+          ${key},
+          1,
+          CURRENT_TIMESTAMP,
+          CURRENT_TIMESTAMP + (${windowSeconds} * INTERVAL '1 second')
+        )
+        ON CONFLICT ("key") DO UPDATE
+        SET
+          "count" = CASE
+            WHEN "RateLimitBucket"."expiresAt" <= CURRENT_TIMESTAMP THEN 1
+            ELSE "RateLimitBucket"."count" + 1
+          END,
+          "windowStartedAt" = CASE
+            WHEN "RateLimitBucket"."expiresAt" <= CURRENT_TIMESTAMP THEN CURRENT_TIMESTAMP
+            ELSE "RateLimitBucket"."windowStartedAt"
+          END,
+          "expiresAt" = CASE
+            WHEN "RateLimitBucket"."expiresAt" <= CURRENT_TIMESTAMP
+              THEN CURRENT_TIMESTAMP + (${windowSeconds} * INTERVAL '1 second')
+            ELSE "RateLimitBucket"."expiresAt"
+          END
+        RETURNING
+          "count",
+          GREATEST(1, CEIL(EXTRACT(EPOCH FROM ("expiresAt" - CURRENT_TIMESTAMP))))::integer
+            AS "retryAfterSeconds"
+      `;
+      // Opportunistic expiry cleanup keeps the table bounded without a paid
+      // Redis service or a separate scheduled worker.
+      await tx.$executeRaw`
+        DELETE FROM "RateLimitBucket"
+        WHERE "expiresAt" <= CURRENT_TIMESTAMP AND "key" <> ${key}
+      `;
+      return rows[0];
+    });
+
+    const count = Number(bucket.count);
+    const retryAfterSeconds = Math.max(1, Number(bucket.retryAfterSeconds) || windowSeconds);
+    return {
+      allowed: count <= limit,
+      remaining: Math.max(0, limit - count),
+      retryAfterSeconds,
+    };
+  } catch (error) {
+    console.warn("[edition] PostgreSQL rate limiter unavailable.", error);
+    return { allowed: false, remaining: 0, retryAfterSeconds: windowSeconds, unavailable: true };
+  }
+}
+
+/** Prefer shared Redis; use shared PostgreSQL buckets when Redis is not provisioned. */
 export async function consumeRateLimit(
   key: string,
   limit: number,
@@ -74,8 +132,13 @@ export async function consumeRateLimit(
       };
     } catch (error) {
       console.warn("[edition] Redis rate limiter unavailable.", error);
+      if (process.env.NODE_ENV === "production" && process.env.EDITION_USE_DB === "true") {
+        return consumePostgresRateLimit(key, limit, windowSeconds);
+      }
       if (!allowLocalFallback) return { allowed: false, remaining: 0, retryAfterSeconds: windowSeconds, unavailable: true };
     }
+  } else if (process.env.NODE_ENV === "production" && process.env.EDITION_USE_DB === "true") {
+    return consumePostgresRateLimit(key, limit, windowSeconds);
   } else if (!allowLocalFallback) {
     return { allowed: false, remaining: 0, retryAfterSeconds: windowSeconds, unavailable: true };
   }
@@ -122,10 +185,11 @@ export async function invalidateEditorialCache() {
   }
 }
 
-
-/** Redis is optional in local development but required for production rate limiting. */
+/** Redis is optional; PostgreSQL-backed rate limiting is available when DB mode is enabled. */
 export async function checkRedisConnection(): Promise<boolean> {
-  if (!process.env.REDIS_URL) return process.env.NODE_ENV !== "production";
+  if (!process.env.REDIS_URL) {
+    return process.env.NODE_ENV !== "production" || process.env.EDITION_USE_DB === "true";
+  }
   const client = getRedis();
   if (!client) return false;
   try {
