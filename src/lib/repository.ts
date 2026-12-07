@@ -77,21 +77,41 @@ function mapJavaPublishedArticle(row: JavaPublishedArticle): Article {
   };
 }
 
+async function listAllJavaPublishedArticles(
+  publication: BrandSlug,
+  options: { category?: string; tag?: string; query?: string; limit?: number },
+): Promise<Article[]> {
+  const requestedTotal = options.limit && options.limit > 0
+    ? Math.min(options.limit, 100_000)
+    : 100_000;
+  const pageSize = 200;
+  const articles: Article[] = [];
+
+  for (let offset = 0; offset < requestedTotal; offset += pageSize) {
+    const requestLimit = Math.min(pageSize, requestedTotal - offset);
+    const page = await listPublishedArticlesFromJava(publication, {
+      category: options.category,
+      tag: options.tag,
+      query: options.query,
+      limit: requestLimit,
+      offset,
+    });
+    articles.push(...page.items.map(mapJavaPublishedArticle));
+    if (page.items.length < requestLimit) break;
+  }
+  return articles;
+}
+
 export async function listArticles(options: {
   brand?: BrandSlug; status?: ArticleStatus; query?: string; category?: string; tag?: string; limit?: number;
 } = {}): Promise<Article[]> {
   if ((!options.status || options.status === "PUBLISHED") && isJavaReaderEnabled()) {
     try {
       const publications: BrandSlug[] = options.brand ? [options.brand] : ["edit", "form"];
-      const pages = await Promise.all(publications.map((publication) =>
-        listPublishedArticlesFromJava(publication, {
-          category: options.category,
-          tag: options.tag,
-          query: options.query,
-          limit: options.limit ?? 48,
-        }),
+      const publicationArticles = await Promise.all(publications.map((publication) =>
+        listAllJavaPublishedArticles(publication, options),
       ));
-      const articles = pages.flatMap((page) => page.items.map(mapJavaPublishedArticle));
+      const articles = publicationArticles.flat();
       articles.sort((left, right) =>
         Number(right.featured) - Number(left.featured)
         || Date.parse(right.publishedAt) - Date.parse(left.publishedAt),
