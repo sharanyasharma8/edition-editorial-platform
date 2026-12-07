@@ -278,3 +278,43 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+  render-live-smoke:
+    name: Live Render public health and reader smoke
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE_URL: https://edition-editorial-platform.onrender.com
+    steps:
+      - name: Verify live health profile
+        run: |
+          set -euo pipefail
+          curl --silent --show-error --fail --location \
+            --retry 12 --retry-delay 10 --retry-all-errors --max-time 30 \
+            "$BASE_URL/api/health" --output /tmp/edition-health.json
+          node <<'NODE'
+          const fs = require("node:fs");
+          const health = JSON.parse(fs.readFileSync("/tmp/edition-health.json", "utf8"));
+          if (health.status !== "ok") throw new Error("Render health status is not ok");
+          if (health.service !== "edition-web") throw new Error("Unexpected Render service identity");
+          if (health.profile !== "render-free-demo") throw new Error("Unexpected Render deployment profile");
+          if (health.checks?.web !== true) throw new Error("The web health check did not pass");
+          const skipped = new Set(health.skippedDependencies ?? []);
+          for (const dependency of ["database", "redis", "ai-service"]) {
+            if (!skipped.has(dependency)) throw new Error(`Expected optional dependency ${dependency} to be reported as skipped`);
+          }
+          console.log("Live Render health profile verified; intentionally absent optional services remain explicitly skipped.");
+          NODE
+      - name: Verify public publication routes
+        run: |
+          set -euo pipefail
+          for route in /edit /form; do
+            output="/tmp/edition-$(echo "$route" | tr -d '/').html"
+            status=$(curl --silent --show-error --location \
+              --retry 12 --retry-delay 10 --retry-all-errors --max-time 30 \
+              --output "$output" --write-out '%{http_code}' "$BASE_URL$route")
+            test "$status" = "200"
+            grep -qi '<html' "$output"
+            test -s "$output"
+            echo "$route returned HTTP 200 with an HTML document."
+          done
