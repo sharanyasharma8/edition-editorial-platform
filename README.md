@@ -238,19 +238,19 @@ See [Render's official Free instance documentation](https://render.com/docs/free
 
 ## Java editorial migration foundation
 
-The `services/editorial-api` module is merged into `main` and contains a Java 21 / Spring Boot 4.2 service with Spring MVC, JDBC, PostgreSQL, Actuator, Flyway V1–V7 and a non-root Docker image. It remains a staged migration foundation: Next.js/Prisma is still the only active product writer and reader API. Java/Flyway CI passed on the final foundation head with 55 PostgreSQL-enabled tests and clean plus synthetic populated V1–V7 migration checks; the full merged main-branch application pipeline passed 8/8 jobs.
+The `services/editorial-api` module is merged into `main` and contains a Java 21 / Spring Boot 4.2 service with Spring MVC, JDBC, PostgreSQL, Actuator, Flyway V1–V8 and a non-root Docker image. It remains a staged migration foundation: Next.js/Prisma is still the only active product writer and reader API. Java/Flyway CI passed on the final foundation head with 55 PostgreSQL-enabled tests and clean plus synthetic populated V1–V7 migration checks; the full merged main-branch application pipeline passed 8/8 jobs.
 
-The Java domain includes a strict article-content validator, a daylight-saving-safe publication-time resolver, a pure workflow policy and a PostgreSQL-backed draft-revision command. Draft saves create complete immutable snapshots and SHA-256 hashes, recheck organization/publication membership and explicit author assignments, lock authorization and article rows, enforce aggregate-version concurrency and scoped idempotency, cancel relevant pending schedules, and write audit/outbox records in the same transaction. When editing a published story, the live reader projection and `publishedRevisionId` are preserved.
+The Java domain includes a strict article-content validator, a daylight-saving-safe publication-time resolver, a pure workflow policy, a PostgreSQL-backed immutable draft-revision command, and database-backed submit/review/approve/reject/publish/schedule/cancel/unpublish/archive/restore commands. Draft saves create complete immutable snapshots and SHA-256 hashes, recheck organization/publication membership and explicit author assignments, lock authorization and article rows, enforce aggregate-version concurrency and scoped idempotency, cancel relevant pending schedules, and write audit/outbox records in the same transaction. When editing a published story, the live reader projection and `publishedRevisionId` are preserved.
 
-The private Java command is exposed only to the server-side BFF:
+The private Java revision and workflow commands are exposed only to the server-side BFF:
 
 `POST /internal/v1/publications/{publicationId}/articles/{articleId}/revisions`
 
 It requires a short-lived, single-use HS256 service token with issuer `edition-next-bff`, audience `edition-editorial-api`, scope `editorial:write`, and a unique `jti` persisted in PostgreSQL. The subject comes from the signed token; Java rechecks stored membership and article assignment. OpenAPI 3.1 documents the contract, and TypeScript declarations are generated from it. The server-only Next.js helper is `src/lib/java-editorial-client.ts`; it derives the user from the existing session.
 
-**The endpoint and helper are not yet connected to the existing CMS routes or editor UI.** They do not replace Prisma or introduce dual writes. Session revocation is not integrated, and full create/review/approve/publish/schedule/unpublish/archive command parity, scheduler/outbox/cache workers, Java reader APIs and immutable-revision GraphQL/search migration are still outstanding.
+**The revision and workflow endpoints and server-only BFF helpers are not yet connected to the existing CMS routes or editor UI.** They do not replace Prisma or introduce dual writes. Session revocation is not integrated, and full create/review/approve/publish/schedule/unpublish/archive command parity, scheduler/outbox/cache workers, Java reader APIs and immutable-revision GraphQL/search migration are still outstanding.
 
-Flyway V1 is a clean-install schema matching the effective legacy Prisma schema; V2 adds tenancy, immutable revisions and durable delivery structures; V3 adds explicit contributor assignments; V4 defers revision-pointer constraints; V5 separates workflow state from reader visibility; V6 constrains assignments to publication membership; V7 adds one-time service-request nonce storage. The identifiers remain PostgreSQL TEXT values to preserve legacy CUIDs.
+Flyway V1 is a clean-install schema matching the effective legacy Prisma schema; V2 adds tenancy, immutable revisions and durable delivery structures; V3 adds explicit contributor assignments; V4 defers revision-pointer constraints; V5 separates workflow state from reader visibility; V6 constrains assignments to publication membership; V7 adds one-time service-request nonce storage; V8 adds durable publication cache epochs for idempotent outbox invalidation. The identifiers remain PostgreSQL TEXT values to preserve legacy CUIDs.
 
 **Migration evidence is synthetic, not production-data evidence.** Java CI run [47822844567](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47822844567) passed on the final pre-merge Java foundation head: 55 PostgreSQL-enabled Java tests, zero failures/errors/skips, clean PostgreSQL V1–V7 installation, populated synthetic legacy upgrade through V7, all ten revision-save command scenarios, and service-token verification/replay tests.
 
@@ -267,6 +267,24 @@ mvn -B -ntp -f services/editorial-api/pom.xml -Dedition.postgres.integration=tru
 ```
 
 See [the database migration guide](./docs/DATABASE_MIGRATION.md) for baseline, reconciliation and rollback procedures. No live Prisma database has been baselined or migrated, no Java production deployment/cutover has occurred, and no real source/target checksum report exists.
+
+
+### Opt-in Java background workers and database sessions
+
+The Java branch contains a PostgreSQL-backed scheduler and transactional
+outbox consumer. The scheduler uses expiring leases and publishes only the
+exact current revision with a current human approval; invalid jobs are routed
+to manual review. The outbox consumer advances a durable per-publication
+cache epoch exactly once per event. Both workers remain disabled unless
+`EDITION_WORKERS_ENABLED=true` is set after Flyway V1–V8 have been adopted.
+They are not deployed in the Render Free demo.
+
+The web application also has an opt-in database session-revocation mode:
+`EDITION_SESSION_REVOCATION_ENABLED=true` requires `EDITION_USE_DB=true` and
+the Flyway `UserSession` table. It stores a random session ID, checks it on
+authenticated requests, revokes it at logout, and rotates the previous
+browser session on re-login. The flag remains false in the Render Free demo.
+See [security notes](./docs/SECURITY.md) for its deployment boundary.
 
 ## Quality checks
 
