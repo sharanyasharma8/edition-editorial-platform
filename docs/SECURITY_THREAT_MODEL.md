@@ -65,3 +65,12 @@ The following test suites are required but are not represented as completed by t
 ## Current verdict
 
 The repository has useful prototype safeguards, but it is not yet a production security posture. The most material gaps are tenant-level authorization, revocable sessions, full revision integrity, concurrency controls, durable audit/outbox processing, scoped cache invalidation, complete file scanning and broader abuse/security tests.
+
+
+## Private BFF-to-Java service authentication
+
+The internal Java command path verifies an HS256 JWT with exact issuer (`edition-next-bff`), audience (`edition-editorial-api`), scope (`editorial:write`), subject, issue time and expiry. Lifetime is capped at 60 seconds and the `jti` must be unique in PostgreSQL. The filter applies only to `/internal/v1/**`; health/liveness endpoints remain separate. Missing service-key configuration returns 503, and invalid/expired/replayed tokens fail closed.
+
+The Next.js helper is server-only and calls `getSession()` to derive the token subject. It never accepts user identity or role from browser parameters. Java separately checks active organization membership, publication membership and article contributor assignment for every command. The current CMS routes still use Prisma and remain unchanged until the single-writer cutover.
+
+The existing browser session cookie continues to use HTTP-only, SameSite=Lax, Secure-in-production and an eight-hour JWT expiry. That legacy cookie is still stateless and does not yet have server-side revocation. The V2 `UserSession` table is a foundation only; session issuance, jti persistence, rotation and logout revocation must be integrated and tested before cutover. Preserve scrypt password-hash compatibility and existing same-origin/CSRF checks in the BFF.
