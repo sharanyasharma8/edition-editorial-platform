@@ -1,6 +1,6 @@
 # Database migration and reconciliation guide
 
-**Current stage:** Flyway V1–V6 are implemented and covered by CI clean-install and populated-fixture tests. No real deployed Prisma database has been baselined, modified, reconciled or cut over.
+**Current stage:** Flyway V1–V7 are implemented and covered by PostgreSQL CI clean-install and populated synthetic-fixture tests. No real deployed Prisma database has been baselined, modified, reconciled or cut over. No real deployed Prisma database has been baselined, modified, reconciled or cut over.
 
 ## Legacy schema inventory
 
@@ -34,6 +34,7 @@ The legacy `scheduledAt`, `publishedAt`, `createdAt` and `updatedAt` fields are 
 | V4 | `V4__defer_revision_pointer_constraints.sql` | Defers revision pointer foreign keys so an article and its first immutable revision can be inserted in one transaction |
 | V5 | `V5__separate_workflow_state_from_reader_visibility.sql` | Adds `Article.workflowStatus`, preserving legacy `Article.status` and content columns as a reader projection during the Next.js/Prisma transition |
 | V6 | `V6__constrain_article_assignments_to_publication_membership.sql` | Requires each explicit article assignment to reference an existing publication membership |
+| V7 | `V7__add_single_use_service_request_nonces.sql` | Stores one-time service-token `jti` values and expiry times so replayed BFF assertions are rejected without storing bearer tokens or signatures |
 
 Flyway is disabled by default (`EDITION_FLYWAY_ENABLED=false`). `baseline-on-migrate` is false and Flyway clean is disabled. An application startup must not silently adopt or mutate a live Prisma database.
 
@@ -57,9 +58,9 @@ mvn -B -ntp -f services/editorial-api/pom.xml \
   -Dedition.postgres.integration=true verify
 ```
 
-The opt-in run applies Flyway V1–V6 to a clean `public` schema and verifies the legacy tables, TEXT identifiers, revision metadata fields, tenant/delivery tables, deferred revision-pointer constraints, assignment-membership foreign key and `workflowStatus` column.
+The opt-in run applies Flyway V1–V7 to a clean `public` schema and verifies the legacy tables, TEXT identifiers, revision metadata fields, tenant/delivery tables, deferred revision-pointer constraints, assignment-membership foreign key and `workflowStatus` column.
 
-The same PostgreSQL job runs a separate populated-fixture upgrade test: it creates an isolated schema, applies V1, inserts representative legacy rows for two publications, editor and author identities, published and scheduled articles, a partial old version and media metadata, then applies V2–V6. It verifies preserved identifiers/content/relationships, explicit published-revision provenance, no inferred author publication membership, no fabricated historic audit/outbox rows, no auto-created schedule job, and append-only revision history. This is a synthetic migration test, not a production-data rehearsal.
+The same PostgreSQL job runs a separate populated-fixture upgrade test: it creates an isolated schema, applies V1, inserts representative legacy rows for two publications, editor and author identities, published and scheduled articles, a partial old version and media metadata, then applies V2–V7. It verifies preserved identifiers/content/relationships, explicit published-revision provenance, no inferred author publication membership, no fabricated historic audit/outbox rows, no auto-created schedule job, and append-only revision history. This is a synthetic migration test, not a production-data rehearsal.
 
 The command-service PostgreSQL tests also exercise complete revision saves, publication projection preservation, idempotency, concurrent-version rejection, tenant membership checks, explicit author assignments, IDOR rejection, schedule cancellation and transactional audit/outbox writes.
 
@@ -95,7 +96,7 @@ The command-service PostgreSQL tests also exercise complete revision saves, publ
      baseline
    ```
 
-6. Confirm `flyway info` shows version 1 as the baseline and V2–V6 as pending. Then review the V2–V6 SQL and execute `flyway migrate` in the same controlled window. The Java service must still not accept external editorial commands and Prisma remains the only active writer during this step.
+6. Confirm `flyway info` shows version 1 as the baseline and V2–V6 as pending. Then review the V2–V7 SQL and execute `flyway migrate` in the same controlled window. The Java service must still not accept external editorial commands and Prisma remains the only active writer during this step.
 7. Re-run the before/after reconciliation and compare reports:
 
    ```bash
@@ -103,7 +104,7 @@ The command-service PostgreSQL tests also exercise complete revision saves, publ
      --compare before.json --output after.json
    ```
 
-   Legacy entity row counts, hashes and relationship checks must reconcile. In addition, collect explicit V2–V6 counts for new revisions, approvals, memberships and migrated relationships. Review legacy-author memberships and old scheduled rows before enabling any Java command path.
+   Legacy entity row counts, hashes and relationship checks must reconcile. In addition, collect explicit V2–V7 counts for new revisions, approvals, memberships and migrated relationships. Review legacy-author memberships and old scheduled rows before enabling any Java command path.
 8. Retain database version, schema diff, row-count/hash reports, media exceptions, backup ID and operator sign-off with release evidence.
 
 A baseline against an unknown schema is a stop condition. Do not drop tables, replace identifiers or enable `baseline-on-migrate` to bypass investigation.
@@ -111,8 +112,9 @@ A baseline against an unknown schema is a stop condition. Do not drop tables, re
 ## Current implementation boundary
 
 Implemented and CI-tested:
-- V1–V6 Flyway SQL for clean install and the synthetic populated upgrade fixture;
+- V1–V7 Flyway SQL for clean install and the synthetic populated upgrade fixture;
 - legacy-compatible immutable revision snapshot and explicit migration provenance;
+- V7 service-request nonce storage for signed BFF token replay protection;
 - memberships, author assignments and publication membership constraints;
 - workflow/read-projection separation;
 - durable scheduler, transactional outbox, audit and idempotency table structures;
@@ -123,7 +125,7 @@ Not implemented or not yet externally verified:
 - a real populated Prisma database baseline and data migration;
 - real source/target row-count and SHA-256 reconciliation;
 - production backup restore or migration interruption rehearsal;
-- Java HTTP authentication, service-token validation and the Next.js BFF integration;
+- session revocation integration and complete migration of the existing editor routes to the new Java command path;
 - Java create/publish/approve/schedule APIs and a PostgreSQL scheduler/outbox worker;
 - reader GraphQL/cache migration to published revision pointers;
 - Prisma write-path and migration retirement;
