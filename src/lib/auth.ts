@@ -90,6 +90,12 @@ export async function createSession(user: SessionUser) {
   const sessionId = revocable ? randomBytes(32).toString("base64url") : undefined;
   const expiresAt = new Date(Date.now() + 8 * 60 * 60 * 1000);
 
+  const builder = new SignJWT({ ...user, ...(sessionId ? { sid: sessionId } : {}) })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("8h");
+  const token = await builder.sign(getSessionSecret());
+
   if (revocable && sessionId) {
     const { prisma } = await import("@/lib/prisma");
     await prisma.$executeRawUnsafe(
@@ -99,12 +105,6 @@ export async function createSession(user: SessionUser) {
       expiresAt,
     );
   }
-
-  const builder = new SignJWT({ ...user, ...(sessionId ? { sid: sessionId } : {}) })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime("8h");
-  const token = await builder.sign(getSessionSecret());
   const store = await cookies();
   store.set(COOKIE, token, {
     httpOnly: true,
@@ -158,15 +158,17 @@ export async function clearSession() {
   const token = store.get(COOKIE)?.value;
   let revocationError: unknown;
 
-  if (token && isDatabaseSessionRevocationEnabled()) {
+  if (token) {
     try {
-      const { payload } = await verifySessionToken(token);
-      if (typeof payload.sid === "string") {
-        const { prisma } = await import("@/lib/prisma");
-        await prisma.$executeRawUnsafe(
-          'UPDATE "UserSession" SET "revokedAt" = COALESCE("revokedAt", CURRENT_TIMESTAMP) WHERE "id" = $1 AND "revokedAt" IS NULL',
-          payload.sid,
-        );
+      if (isDatabaseSessionRevocationEnabled()) {
+        const { payload } = await verifySessionToken(token);
+        if (typeof payload.sid === "string") {
+          const { prisma } = await import("@/lib/prisma");
+          await prisma.$executeRawUnsafe(
+            'UPDATE "UserSession" SET "revokedAt" = COALESCE("revokedAt", CURRENT_TIMESTAMP) WHERE "id" = $1 AND "revokedAt" IS NULL',
+            payload.sid,
+          );
+        }
       }
     } catch (error) {
       revocationError = error;
