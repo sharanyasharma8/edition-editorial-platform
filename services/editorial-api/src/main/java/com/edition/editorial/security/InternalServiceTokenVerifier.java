@@ -43,10 +43,10 @@ public class InternalServiceTokenVerifier {
         try {
             this.secret = Base64.getDecoder().decode(secretBase64);
         } catch (IllegalArgumentException exception) {
-            throw new IllegalStateException("EDITION_BFF_HMAC_SECRET must be valid Base64.", exception);
+            throw new IllegalStateException("EDITION_SERVICE_AUTH_SECRET_BASE64 must be valid Base64.", exception);
         }
         if (this.secret.length < 32) {
-            throw new IllegalStateException("EDITION_BFF_HMAC_SECRET must decode to at least 32 bytes.");
+            throw new IllegalStateException("EDITION_SERVICE_AUTH_SECRET_BASE64 must decode to at least 32 bytes.");
         }
     }
 
