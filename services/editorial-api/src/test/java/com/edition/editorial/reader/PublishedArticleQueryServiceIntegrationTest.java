@@ -46,6 +46,11 @@ class PublishedArticleQueryServiceIntegrationTest {
         assertThat(page.items()).extracting(PublishedArticle::id).containsExactly(fixture.articleId());
         assertThat(page.items().getFirst().title()).isEqualTo("Approved immutable headline");
         assertThat(page.publicationEpoch()).isEqualTo(5);
+
+        PublishedArticlePage nextPage = queryService.list(
+                fixture.publicationSlug(), "Culture", "Culture", "approved immutable", 24, 1);
+        assertThat(nextPage.items()).isEmpty();
+        assertThat(nextPage.publicationEpoch()).isEqualTo(5);
     }
 
     @Test
