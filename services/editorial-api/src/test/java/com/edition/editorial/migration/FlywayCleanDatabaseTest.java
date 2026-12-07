@@ -43,10 +43,10 @@ class FlywayCleanDatabaseTest {
         Integer successfulMigrations = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                 FROM public.flyway_schema_history
-                WHERE success = TRUE AND version IN ('1', '2', '3', '4', '5', '6', '7', '8', '9')
+                WHERE success = TRUE AND version IN ('1', '2', '3', '4', '5', '6', '7', '8', '9', '10')
                 """, Integer.class);
 
-        assertThat(successfulMigrations).isEqualTo(9);
+        assertThat(successfulMigrations).isEqualTo(10);
 
         Integer fullRevisionColumns = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
