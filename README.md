@@ -236,6 +236,20 @@ Render Free is intended for hobby projects, previews, and experimentation—not 
 
 See [Render's official Free instance documentation](https://render.com/docs/free) for current limits. Plan details can change.
 
+## Java editorial migration foundation
+
+The `services/editorial-api` directory contains the first Spring Boot 4.2 / Java 21 migration slice. At this stage it exposes operational liveness and service metadata only. It does not yet read or write editorial records, and it is not deployed as the active editorial API.
+
+The current application continues to use the existing Next.js/Prisma path as its sole editorial writer. Flyway is disabled by default. Its V1 migration is for a clean database; an existing populated Prisma database must be backed up, schema-checked, explicitly baselined and reconciled before any Java-owned migration is enabled.
+
+Build the Java module from the repository root:
+
+```bash
+mvn -B -ntp -f services/editorial-api/pom.xml verify
+```
+
+The separate Java CI workflow also runs an opt-in PostgreSQL migration test against a disposable clean database. For the populated-database adoption procedure, SHA-256 reconciliation and rollback boundaries, see [the database migration guide](./docs/DATABASE_MIGRATION.md). Java editorial writes, tenant authorization, complete revisions, durable scheduling, outbox processing and production cutover remain planned work.
+
 ## Quality checks
 
 Install dependencies, then run the applicable checks from the repository root:
