@@ -1,3 +1,4 @@
+import asyncio
 import sys
 from pathlib import Path
 
@@ -53,6 +54,18 @@ def test_editorial_api_requires_internal_service_token(monkeypatch):
     assert accepted.json()["requires_human_approval"] is True
 
 
+def test_editorial_api_fails_closed_without_service_token_in_production(monkeypatch):
+    monkeypatch.setenv("NODE_ENV", "production")
+    monkeypatch.delenv("AI_SERVICE_TOKEN", raising=False)
+    client = TestClient(app)
+    response = client.post(
+        "/v1/editorial/package",
+        json={"title": "A valid story headline", "brand": "edit"},
+    )
+    assert response.status_code == 503
+    assert "authentication is not configured" in response.json()["detail"].lower()
+
+
 def test_editorial_api_rejects_oversized_payload():
     client = TestClient(app)
     body = {"title": "A valid story headline", "brand": "edit", "body": "x" * 30_001}
@@ -105,9 +118,9 @@ def test_openai_mode_requires_editor_consent(monkeypatch):
     assert external_processing_is_enabled(request) is False
 
 
-@pytest.mark.asyncio
-async def test_demo_mode_never_uses_embeddings_even_when_key_exists(monkeypatch):
+def test_demo_mode_never_uses_embeddings_even_when_key_exists(monkeypatch):
     import app.main as service
+
     monkeypatch.setenv("AI_PROVIDER", "demo")
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     monkeypatch.setenv("AI_EXTERNAL_PROCESSING_ENABLED", "true")
@@ -119,8 +132,12 @@ async def test_demo_mode_never_uses_embeddings_even_when_key_exists(monkeypatch)
         return [1.0, 0.0]
 
     monkeypatch.setattr(service, "embedding_for", unexpected_embedding)
-    request = EditorialRequest(title="A considered story title", brand="edit", allow_external_processing=True)
-    await service.retrieve_with_embeddings(request)
+    request = EditorialRequest(
+        title="A considered story title",
+        brand="edit",
+        allow_external_processing=True,
+    )
+    asyncio.run(service.retrieve_with_embeddings(request))
     assert called is False
 
 
