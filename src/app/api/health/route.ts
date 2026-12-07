@@ -25,6 +25,11 @@ export async function GET() {
 
   if (freeDemo && !process.env.REDIS_URL) {
     skippedDependencies.push("redis");
+  } else if (!process.env.REDIS_URL && process.env.EDITION_USE_DB === "true") {
+    // Redis is an optional cache in the durable profile. Login rate limits
+    // use shared PostgreSQL buckets when no Redis service is provisioned.
+    checks.redis = true;
+    skippedDependencies.push("redis-cache (PostgreSQL rate-limit fallback)");
   } else {
     checks.redis = await checkRedisConnection();
   }
