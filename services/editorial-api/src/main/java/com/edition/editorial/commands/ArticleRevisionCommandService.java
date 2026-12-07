@@ -195,7 +195,7 @@ public class ArticleRevisionCommandService {
     private ArticleRow loadArticleForUpdate(SaveArticleRevisionCommand command) {
         try {
             return jdbc.queryForObject("""
-                    SELECT a."id", a."publicationId", p."organizationId", a."authorId", a."status"::text AS "status",
+                    SELECT a."id", a."publicationId", p."organizationId", a."authorId", a."workflowStatus"::text AS "status",
                            a."aggregateVersion", a."currentRevisionId", a."publishedRevisionId",
                            a."approvedRevisionId", a."scheduledRevisionId"
                     FROM "Article" a
@@ -378,19 +378,20 @@ public class ArticleRevisionCommandService {
         return jdbc.update((PreparedStatementCreator) connection -> {
             PreparedStatement statement = connection.prepareStatement("""
                     UPDATE "Article"
-                    SET "slug" = ?,
-                        "title" = ?,
-                        "dek" = ?,
-                        "category" = ?,
-                        "tags" = ?,
-                        "galleryImages" = ?::jsonb,
-                        "heroImage" = ?,
-                        "heroAlt" = ?,
-                        "imageCredit" = ?,
-                        "readMinutes" = ?,
-                        "featured" = ?,
-                        "body" = ?,
-                        "status" = 'DRAFT',
+                    SET "slug" = CASE WHEN "publishedRevisionId" IS NULL THEN ? ELSE "slug" END,
+                        "title" = CASE WHEN "publishedRevisionId" IS NULL THEN ? ELSE "title" END,
+                        "dek" = CASE WHEN "publishedRevisionId" IS NULL THEN ? ELSE "dek" END,
+                        "category" = CASE WHEN "publishedRevisionId" IS NULL THEN ? ELSE "category" END,
+                        "tags" = CASE WHEN "publishedRevisionId" IS NULL THEN ? ELSE "tags" END,
+                        "galleryImages" = CASE WHEN "publishedRevisionId" IS NULL THEN ?::jsonb ELSE "galleryImages" END,
+                        "heroImage" = CASE WHEN "publishedRevisionId" IS NULL THEN ? ELSE "heroImage" END,
+                        "heroAlt" = CASE WHEN "publishedRevisionId" IS NULL THEN ? ELSE "heroAlt" END,
+                        "imageCredit" = CASE WHEN "publishedRevisionId" IS NULL THEN ? ELSE "imageCredit" END,
+                        "readMinutes" = CASE WHEN "publishedRevisionId" IS NULL THEN ? ELSE "readMinutes" END,
+                        "featured" = CASE WHEN "publishedRevisionId" IS NULL THEN ? ELSE "featured" END,
+                        "body" = CASE WHEN "publishedRevisionId" IS NULL THEN ? ELSE "body" END,
+                        "status" = CASE WHEN "publishedRevisionId" IS NOT NULL THEN 'PUBLISHED'::"ArticleStatus" ELSE 'DRAFT'::"ArticleStatus" END,
+                        "workflowStatus" = 'DRAFT',
                         "scheduledAt" = NULL,
                         "scheduledRevisionId" = NULL,
                         "currentRevisionId" = ?,
