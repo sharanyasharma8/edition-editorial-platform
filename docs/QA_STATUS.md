@@ -93,3 +93,46 @@ cd services/ai
 pytest -q
 python evaluate.py
 ```
+
+
+## Java/Flyway foundation branch — 7 December 2026
+
+**Branch:** `architecture/edition-2.0-foundation`  
+**Base:** `deploy/edition-production-readiness` (stacked on PR #3; not a main-branch release)  
+**Status:** implementation added; branch CI pending.
+
+| Area | Status | Evidence / boundary |
+|---|---|---|
+| Spring Boot module | **IMPLEMENTED — NOT YET VERIFIED** | Java 21 / Spring Boot 4.2.0 Maven module, liveness/info endpoints, Actuator probes and Dockerfile. No editorial API or writes. |
+| Flyway clean-schema baseline | **IMPLEMENTED — INTEGRATION TEST ADDED** | V1 mirrors the effective six-table legacy Prisma schema, preserving TEXT IDs, enum values, relationships and indexes. Flyway is disabled by default. |
+| Populated Prisma DB adoption | **DOCUMENTED — NOT EXECUTED** | Explicit baseline-only procedure and schema preflight in `docs/DATABASE_MIGRATION.md`; no existing database credentials or snapshot were available. |
+| Reconciliation tooling | **IMPLEMENTED — NOT RUN ON REAL DATA** | Read-only counts, relationship checks and SHA-256 entity digests; data reads use one PostgreSQL Repeatable Read transaction. |
+| Architecture, security and operations | **DOCUMENTED** | ADRs 0004/0005, migration guide, security threat model, operations runbook and this status log. |
+| Java CI | **CONFIGURED — PENDING** | Separate workflow provisions PostgreSQL 16, runs Java/H2 tests and enables the clean-database Flyway integration test. No passing run is claimed until Actions reports success on this branch. |
+| Java editorial ownership | **NOT IMPLEMENTED** | Prisma remains the only active editorial writer. Java has no command/query model or role authorization. |
+| Complete revisions, approvals and publication pointers | **NOT IMPLEMENTED** | Existing partial Prisma history is retained unchanged. |
+| Scheduler leases, transactional outbox, audit trail and durable cache invalidation | **NOT IMPLEMENTED** | Current scheduler and cache behavior remain legacy. |
+| Tenant membership, service-to-service identity and revocable sessions | **NOT IMPLEMENTED** | Required before the Java command cutover. |
+| Production deployment / load / security / recovery verification | **NOT VERIFIED** | The Render Free deployment is a separate ephemeral demo and does not include Java, durable PostgreSQL, worker or Redis. |
+
+The prior release branch run [#46659237656](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46659237656) passed its seven existing web, AI, Storybook, Compose, Render, PostgreSQL E2E and Lighthouse jobs on 1 December 2026. It ran on the prior release-branch commit, not this Java foundation branch; it is historical baseline evidence and does not verify the additions above.
+
+### Java verification commands
+
+```bash
+mvn -B -ntp -f services/editorial-api/pom.xml verify
+
+# In CI, or against a disposable PostgreSQL database:
+mvn -B -ntp -f services/editorial-api/pom.xml \
+  -Dedition.postgres.integration=true verify
+```
+
+### Current release gate
+
+Do not deploy Java as the editorial writer or remove Prisma until:
+- Java implements complete revision and publication-pointer semantics;
+- authorization and session/service authentication parity tests pass;
+- existing populated database baseline and before/after reconciliation succeed;
+- scheduler, audit, outbox and cache invalidation recovery tests pass;
+- Next.js BFF contract and browser E2E tests are switched to Java in a single-writer cutover;
+- backup restore and rollback are rehearsed.
