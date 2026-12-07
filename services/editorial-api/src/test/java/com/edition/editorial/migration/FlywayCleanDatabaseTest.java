@@ -48,6 +48,14 @@ class FlywayCleanDatabaseTest {
 
         assertThat(successfulMigrations).isEqualTo(10);
 
+        Integer rateLimitBucketTable = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM information_schema.tables
+                WHERE table_schema = 'public'
+                  AND table_name = 'RateLimitBucket'
+                """, Integer.class);
+        assertThat(rateLimitBucketTable).isEqualTo(1);
+
         Integer fullRevisionColumns = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                 FROM information_schema.columns
