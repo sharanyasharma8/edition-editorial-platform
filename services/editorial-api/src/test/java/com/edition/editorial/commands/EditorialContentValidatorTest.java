@@ -39,6 +39,7 @@ class EditorialContentValidatorTest {
     void rejectsNonHttpsRemoteImagesAndPathTraversal() {
         assertInvalid(withHeroImage("http://images.example.test/image.jpg"));
         assertInvalid(withHeroImage("/api/media/../../secrets"));
+        assertInvalid(withHeroImage("/api/media/%2e%2e%2fsecrets"));
         assertInvalid(withHeroImage("javascript:alert(1)"));
     }
 
