@@ -36,7 +36,8 @@ The legacy `scheduledAt`, `publishedAt`, `createdAt` and `updatedAt` fields are 
 | V6 | `V6__constrain_article_assignments_to_publication_membership.sql` | Requires each explicit article assignment to reference an existing publication membership |
 | V7 | `V7__add_single_use_service_request_nonces.sql` | Stores one-time service-token `jti` values and expiry times so replayed BFF assertions are rejected without storing bearer tokens or signatures |
 | V8 | `V8__add_publication_cache_epochs.sql` | Adds a monotonic per-publication cache epoch, seeded at zero for existing publications and advanced idempotently by the outbox consumer |
-| V9 | `V9__snapshot_author_details_in_article_revisions.sql` | Adds required author name, slug, role, bio and avatar snapshots to every immutable revision; backfills legacy revisions from current author profiles under a one-migration trigger override |\n| V10 | `V10__add_shared_postgres_rate_limit_buckets.sql` | Adds shared, indexed PostgreSQL rate-limit buckets for production BFF requests when Redis is not provisioned |
+| V9 | `V9__snapshot_author_details_in_article_revisions.sql` | Adds required author name, slug, role, bio and avatar snapshots to every immutable revision; backfills legacy revisions from current author profiles under a one-migration trigger override |
+| V10 | `V10__add_shared_postgres_rate_limit_buckets.sql` | Adds shared, indexed PostgreSQL rate-limit buckets for production BFF requests when Redis is not provisioned |
 
 Flyway is disabled by default (`EDITION_FLYWAY_ENABLED=false`). `baseline-on-migrate` is false and Flyway clean is disabled. An application startup must not silently adopt or mutate a live Prisma database.
 
@@ -60,7 +61,7 @@ mvn -B -ntp -f services/editorial-api/pom.xml \
   -Dedition.postgres.integration=true verify
 ```
 
-The opt-in run applies Flyway V1–V10 to a clean `public` schema and verifies the legacy tables, TEXT identifiers, revision metadata fields, tenant/delivery tables, deferred revision-pointer constraints, assignment-membership foreign key and `workflowStatus` column.
+The opt-in run applies Flyway V1–V10 to a clean `public` schema and verifies the legacy tables, TEXT identifiers, revision metadata fields, tenant/delivery tables, deferred revision-pointer constraints, assignment-membership foreign key, `workflowStatus` column and `RateLimitBucket` table.
 
 The same PostgreSQL job runs a separate populated-fixture upgrade test: it creates an isolated schema, applies V1, inserts representative legacy rows for two publications, editor and author identities, published and scheduled articles, a partial old version and media metadata, then applies V2–V10. It verifies preserved identifiers/content/relationships, explicit published-revision provenance, no inferred author publication membership, no fabricated historic audit/outbox rows, no auto-created schedule job, and append-only revision history. This is a synthetic migration test, not a production-data rehearsal.
 
