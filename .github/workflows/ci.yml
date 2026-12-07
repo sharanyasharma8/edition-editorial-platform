@@ -110,6 +110,8 @@ jobs:
       CRON_SECRET: edition-ci-cron-secret
       AI_PROVIDER: demo
       COOKIE_SECURE: "false"
+      DEMO_EDITOR_PASSWORD: edition-ci-editor-password-2026
+      DEMO_AUTHOR_PASSWORD: edition-ci-author-password-2026
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.1.0
