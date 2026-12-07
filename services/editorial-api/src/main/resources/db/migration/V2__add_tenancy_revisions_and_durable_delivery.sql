@@ -365,12 +365,12 @@ CREATE TRIGGER "ArticleRevision_immutable_trigger"
     FOR EACH ROW EXECUTE FUNCTION "reject_article_revision_mutation"();
 
 CREATE FUNCTION "reject_legacy_article_version_mutation"() RETURNS trigger
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $$
 BEGIN
     RAISE EXCEPTION 'Legacy article-version snapshots are immutable.'
         USING ERRCODE = '55000';
 END;
-$;
+$$;
 CREATE TRIGGER "ArticleVersion_append_only_trigger"
     BEFORE UPDATE OR DELETE ON "ArticleVersion"
     FOR EACH ROW EXECUTE FUNCTION "reject_legacy_article_version_mutation"();
