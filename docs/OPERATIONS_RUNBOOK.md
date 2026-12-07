@@ -9,7 +9,7 @@ This runbook separates existing demo operation from the planned durable editoria
 | Local JSON | Local files | No durable scheduler | Development only; read-only seed content may also be used during Next.js static build generation |
 | Render Free demo | Ephemeral local filesystem | No worker/cron | Public product preview only; explicit `RENDER_FREE_DEMO=true` profile |
 | Docker Compose PostgreSQL profile | Local PostgreSQL/Redis volumes | Existing protected scheduled-publish route only when invoked | Local integration testing |
-| Target durable profile | Managed PostgreSQL, object storage and shared cache | Java PostgreSQL-backed scheduler/outbox workers | Not yet implemented/deployed |
+| Target durable profile | Managed PostgreSQL, object storage and shared cache | Java PostgreSQL-backed scheduler and outbox/cache-epoch workers | Implemented and PostgreSQL-CI verified in main; opt-in and not yet deployed or operationally rehearsed |
 
 ## Local application checks
 
@@ -53,7 +53,9 @@ export EDITION_DATABASE_PASSWORD=local-compose-password
 mvn -B -ntp -f services/editorial-api/pom.xml -Dedition.postgres.integration=true verify
 ```
 
-The Java service exposes operational endpoints plus one private BFF-authenticated revision-save command at `POST /internal/v1/publications/{publicationId}/articles/{articleId}/revisions`. The Next.js server-only helper exists but existing CMS routes do not call it. Java checks one-use signed service tokens and rechecks membership/assignment in PostgreSQL. Prisma remains the sole active application writer. Do not enable Flyway on a populated application database without following the migration guide.
+The Java service exposes private BFF-authenticated create-draft, revision-save and editorial-workflow commands, plus public immutable reader endpoints. The server-only Next.js clients derive the actor from the current session and Java rechecks membership/assignment in PostgreSQL. Existing browser-facing CMS routes do not call those clients; Prisma remains the sole active application writer and reader in the deployed demo. Do not enable Flyway on a populated application database without following the migration guide.
+
+The PostgreSQL scheduler and outbox/cache-epoch workers are implemented and tested but disabled by default. In a durable Java deployment they are enabled only with `EDITION_WORKERS_ENABLED=true` after V1–V9 adoption, persistent database readiness, monitored lease/backlog behavior and a tested recovery procedure. Keep the flag false in the Render Free demo.
 
 ## Readiness and liveness
 
@@ -96,7 +98,7 @@ Use [the database migration guide](./DATABASE_MIGRATION.md). Flyway is disabled 
 | AI provider timeout/malformed response | Do not publish or auto-apply; return explicit unavailable/invalid response | Human-reviewed retry; provider failure recorded without draft leakage |
 | Migration interrupted | Stop further rollout; inspect Flyway history and schema state; restore or apply a reviewed forward repair | Migration checks, row count/hash reconciliation and end-to-end smoke |
 
-The Java scheduler worker, outbox/cache consumers, media orphan queue and durable cache retry loop are not currently implemented. The internal draft-revision command writes an outbox event, but nothing consumes it yet.
+The Java scheduler and outbox/cache-epoch consumer are now implemented and covered by PostgreSQL integration tests, but remain opt-in (`EDITION_WORKERS_ENABLED=false` by default) and are not deployed in the Render Free profile. The current Next.js reader/cache path has not yet adopted the publication epoch as its sole invalidation cursor. A media-orphan queue and a general durable cache-retry loop remain unimplemented; those media and downstream cache operations need separate production-ready designs and operational evidence.
 
 ## Release gate
 
