@@ -74,7 +74,7 @@ class FlywayCleanDatabaseTest {
                   )
                 """, Integer.class);
 
-        assertThat(tenantTables).isEqualTo(11);
+        assertThat(tenantTables).isEqualTo(12);
 
         String publicationTimeZoneType = jdbcTemplate.queryForObject("""
                 SELECT data_type
