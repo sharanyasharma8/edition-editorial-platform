@@ -213,7 +213,7 @@ To create another deployment:
 
 1. Open the [Render Dashboard](https://dashboard.render.com/).
 2. Select **New → Blueprint** and connect this GitHub repository.
-3. Select the branch containing `render.yaml` (currently `deploy/edition-production-readiness`).
+3. Select the default `main` branch, which contains the current `render.yaml` Blueprint.
 4. Review the Blueprint. It should create exactly one Singapore-region Free web service—no database, Key Value store, worker, cron job, or persistent disk.
 5. Render generates `SESSION_SECRET`. Supply unique editor and author passwords when prompted for the private `DEMO_EDITOR_PASSWORD` and `DEMO_AUTHOR_PASSWORD` sync values. The account emails are `editor@edition.studio` and `author@edition.studio`. Keep those passwords private; they are never committed.
 6. Apply the Blueprint and follow the build/deploy logs in the Render dashboard.
@@ -341,7 +341,7 @@ Useful development commands:
 
 ### Latest recorded CI verification
 
-The Java/Flyway foundation and full application pipeline are tracked separately. See [the QA status log](./docs/QA_STATUS.md) for exact commit-level results, including the PostgreSQL-enabled Java run, the previous seed-configuration failures, and the rerun after the seed environment correction. A passed Java workflow does not establish a successful Next.js/Compose/browser deployment.
+The latest main-branch run [47859601859](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47859601859) passed **8/8 jobs** on `main`, including web quality/production build, Storybook, Docker Compose, AI contract/evaluation, Render Blueprint, live Render health/public-route smoke, PostgreSQL browser E2E (**9/9**) and Lighthouse. The separate Java/PostgreSQL acceptance run [47852186761](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761) passed **83 tests with zero failures, errors or skips** in its PostgreSQL-enabled phase. The full PR application run [47852186850](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850) also passed every applicable job. See [the QA status log](./docs/QA_STATUS.md) for exact evidence and release limitations. CI uses disposable test databases; it does not prove a real-data migration, Java production deployment or writer/reader cutover.
  
 ## Editorial content and data notes
 
