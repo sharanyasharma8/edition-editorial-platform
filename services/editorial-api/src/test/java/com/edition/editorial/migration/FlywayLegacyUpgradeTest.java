@@ -162,6 +162,8 @@ class FlywayLegacyUpgradeTest {
             assertThat(queryLong(jdbc, schema,
                     "SELECT COUNT(*) FROM \"TransactionalOutbox\"")).isZero();
             assertThat(queryLong(jdbc, schema,
+                    "SELECT COUNT(*) FROM \"ServiceRequestNonce\"")).isZero();
+            assertThat(queryLong(jdbc, schema,
                     "SELECT COUNT(*) FROM \"EditorialAuditEvent\"")).isZero();
 
             assertThat(queryLong(jdbc, schema, """
