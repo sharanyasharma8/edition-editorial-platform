@@ -12,6 +12,10 @@ PR #5 is **merged into main**. The merged changes add transactional Java create-
 
 The AI governance and external-processing consent work from PR #1, CI fixes from PR #2, Render Free deployment from PR #3, and the Java foundation from PR #4 are also merged. GitHub reports **no open pull requests** for this repository at this snapshot.
 
+### Latest main-branch verification
+
+[Main-branch CI run 47859601859](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47859601859) completed with **8/8 jobs successful** on main commit `efdaa5ee517f0c3dac6f56fcca5a6277602b6f67`. It passed web TypeScript, ESLint, unit tests and production build; Storybook; Docker Compose readiness, seeded editor authentication and published-only GraphQL; AI contract/evaluation; Render Blueprint validation; live Render health and public-route smoke; PostgreSQL browser E2E (**9/9**); and Lighthouse lab measurements. This is the latest main-branch verification after the release documentation and environment-default updates.
+
 ### Final merged PR #5 verification
 
 [Java/PostgreSQL CI run 47852186761](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761) passed on the final PR head `46ff8dbcd4f272d79021658862f5f1aa9bafe7f4`. The PostgreSQL-enabled Maven phase ran **83 tests with zero failures, zero errors and zero skips**. It covered create-draft, immutable revision saves, workflow transitions, scheduled publication, outbox/cache epochs, public reader queries, V1–V9 clean migration, populated synthetic legacy upgrade, token replay protection and service metadata.
@@ -120,18 +124,18 @@ python evaluate.py
 ```
 
 
-## Edition 2.0 migration and verification status — 7 December 2026
+## Historical Edition 2.0 migration snapshot — before PR #5 (7 December 2026)
 
 **Merged source branch:** `architecture/edition-2.0-foundation`  
 **Merged PR:** [#4 — Java/Flyway migration foundation](https://github.com/sharanyasharma8/edition-editorial-platform/pull/4)  
-**Current release branch:** `main`  
-**Current main commit:** `803902a4d1dd92af8ea17ec1e64c72e869cc23ea`  
+**Release branch at that historical snapshot:** `main`  
+**Main commit at that historical snapshot:** `803902a4d1dd92af8ea17ec1e64c72e869cc23ea`  
 **Java foundation CI head:** `529008d10e0d53f2c81ce2511c14be5cb103a3c6`  
 **PR #4 and PR #3:** merged and closed.
 
-### Merged-main baseline before PR #5
+### State immediately before PR #5 (historical baseline; superseded by the current release status above and the PR #5 section below)
 
-| Area | Current state | Evidence and boundary |
+| Area | State at that snapshot | Evidence and boundary |
 |---|---|---|
 | Existing product | **PRESERVED** | THE EDIT and FORM continue to use the current Next.js application, GraphQL, REST routes, Studio, search, taxonomy, media, galleries, revisions, previews, sitemap and robots. The Java foundation has not replaced existing product paths. |
 | Java/Spring Boot service | **IMPLEMENTED** | Separate Java 21 / Spring Boot 4.2.0 Maven module, Spring MVC, JDBC, PostgreSQL, Actuator, Flyway and non-root Docker image. The service is not deployed as the active writer. |
@@ -200,7 +204,7 @@ The same run applied V1–V7 to the clean PostgreSQL schema and upgraded the pop
 
 ### Render deployment status versus CI evidence
 
-PR #3 and PR #4 are merged into `main`. The latest main-branch CI includes a real public smoke of the Render URL: the live health profile and both `/edit` and `/form` routes passed. Authenticated Studio login, live CMS mutations, media upload and AI UI interactions were not included in that public smoke and still need manual verification. The Render Free profile remains a resettable portfolio demo with local JSON data and an ephemeral filesystem; do not use it for durable editorial/customer data.
+At the pre-PR #5 baseline, PR #3 and PR #4 were merged into `main`. The main-branch CI at that point included a real public smoke of the Render URL: the live health profile and both `/edit` and `/form` routes passed. Authenticated Studio login, live CMS mutations, media upload and AI UI interactions were not included in that public smoke and still need manual verification. The Render Free profile remains a resettable portfolio demo with local JSON data and an ephemeral filesystem; do not use it for durable editorial/customer data.
 
 ### Remaining release gates after PR #5
 
