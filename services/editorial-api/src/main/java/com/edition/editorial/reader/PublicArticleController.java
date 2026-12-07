@@ -29,12 +29,13 @@ public class PublicArticleController {
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String tag,
             @RequestParam(required = false, name = "q") String query,
-            @RequestParam(required = false) Integer limit) {
+            @RequestParam(required = false) Integer limit,
+            @RequestParam(required = false) Integer offset) {
         if (!queryService.publicationExists(publicationSlug)) {
             return ResponseEntity.notFound().build();
         }
         PublishedArticlePage page = queryService.list(
-                publicationSlug, category, tag, query, limit);
+                publicationSlug, category, tag, query, limit, offset);
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(page);
