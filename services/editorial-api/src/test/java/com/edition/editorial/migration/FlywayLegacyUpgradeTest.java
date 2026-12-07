@@ -72,6 +72,19 @@ class FlywayLegacyUpgradeTest {
                     """)).isEqualTo(1);
 
             assertThat(queryLong(jdbc, schema, """
+                    SELECT COUNT(*) FROM "Article"
+                    WHERE "id" = 'clxlegacyarticlepublished01'
+                      AND "status" = 'PUBLISHED'
+                      AND "workflowStatus" = 'PUBLISHED'
+                    """)).isEqualTo(1);
+
+            assertThat(queryLong(jdbc, schema, """
+                    SELECT COUNT(*) FROM "Article"
+                    WHERE "id" = 'clxlegacyarticlescheduled01'
+                      AND "workflowStatus" = 'SCHEDULED'
+                    """)).isEqualTo(1);
+
+            assertThat(queryLong(jdbc, schema, """
                     SELECT COUNT(*) FROM "ArticleRevisionApproval"
                     WHERE "articleId" = 'clxlegacyarticlepublished01'
                       AND "source" = 'LEGACY_PUBLISHED_STATE'
@@ -138,8 +151,8 @@ class FlywayLegacyUpgradeTest {
 
             assertThat(queryLong(jdbc, schema, """
                     SELECT COUNT(*) FROM "flyway_schema_history"
-                    WHERE "success" = TRUE AND "version" IN ('1', '2', '3', '4')
-                    """)).isEqualTo(4);
+                    WHERE "success" = TRUE AND "version" IN ('1', '2', '3', '4', '5')
+                    """)).isEqualTo(5);
 
             // No reliable legacy Author-profile-to-User identity mapping exists.
             // Ownership must be assigned explicitly; migration does not guess.
