@@ -24,3 +24,6 @@ src/data/media-manifest.json
 __pycache__/
 
 *.py[cod]
+
+# Maven build output
+**/target/
