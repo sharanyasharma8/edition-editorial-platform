@@ -519,24 +519,12 @@ public class EditorialWorkflowCommandService {
                 revisionId,
                 Timestamp.from(scheduledAt),
                 publication.timeZone(),
-                "schedule_" + UUID.randomUUID().toString().replace("-", ""),
+                "schedule_" + sha256(commandKey + ":" + article.id() + ":" + revisionId),
                 Timestamp.from(scheduledAt),
                 actorUserId);
         if (inserted != 1) {
             throw violation(WorkflowErrorCode.DATABASE_INVARIANT,
                     "A durable scheduled-publication job already exists for this revision.");
-        }
-    }
-
-    private String publicationIdForArticle(String articleId) {
-        try {
-            return jdbc.queryForObject(
-                    "SELECT \"publicationId\" FROM \"Article\" WHERE \"id\" = ?",
-                    String.class,
-                    articleId);
-        } catch (EmptyResultDataAccessException exception) {
-            throw violation(WorkflowErrorCode.ARTICLE_NOT_FOUND,
-                    "The story does not exist.");
         }
     }
 
