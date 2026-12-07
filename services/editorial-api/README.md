@@ -87,7 +87,9 @@ The eleven Flyway migrations are located in `src/main/resources/db/migration`:
 - V6: assignment-to-publication-membership foreign key;
 - V7: one-time service-request nonce storage for replay protection;
 - V8: durable publication cache epochs and a trigger for newly inserted publications;
-- V9: immutable author/byline snapshots on all article revisions;\n- V10: shared PostgreSQL rate-limit buckets, compatible with the Next.js BFF's no-Redis profile;\n- V11: nullable PostgreSQL `BYTEA` content for small media uploads in the database-backed Free profile.
+- V9: immutable author/byline snapshots on all article revisions;
+- V10: shared PostgreSQL rate-limit buckets, compatible with the Next.js BFF's no-Redis profile;
+- V11: nullable PostgreSQL `BYTEA` content for small media uploads in the database-backed Free profile.
 
 V1 creates the schema on an **empty** database. For a populated Prisma database, do not run V1 DDL. Back up, preflight and explicitly baseline Flyway at version 1, then review and apply V2–V11 with the documented maintenance procedure. See [the database migration guide](../../docs/DATABASE_MIGRATION.md).
 
