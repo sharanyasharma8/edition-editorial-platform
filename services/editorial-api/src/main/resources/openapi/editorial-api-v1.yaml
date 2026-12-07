@@ -33,7 +33,7 @@ paths:
                     const: edition-editorial-api
                   mode:
                     type: string
-                    const: read-only-bootstrap
+                    const: public-reader-and-internal-commands
   /v1/info:
     get:
       operationId: getEditorialApiInfo
