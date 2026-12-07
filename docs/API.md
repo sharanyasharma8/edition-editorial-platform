@@ -46,23 +46,21 @@ Validation errors use HTTP 400 with a stable `error` message and, where relevant
 
 ## Java editorial API migration boundary
 
-The new Java module currently publishes only operational endpoints. Its OpenAPI 3.1 contract is maintained at `services/editorial-api/src/main/resources/openapi/editorial-api-v1.yaml`.
+The Java module retains separate operational endpoints and one private BFF-only editorial command. The OpenAPI 3.1 source of truth is `services/editorial-api/src/main/resources/openapi/editorial-api-v1.yaml`.
 
-| Method | Path | Purpose | Current authority |
+| Method | Path | Access | Purpose |
 |---|---|---|---|
-| GET | `/v1/health` | Java process liveness | Spring Boot bootstrap |
-| GET | `/v1/info` | Non-sensitive service metadata | Spring Boot bootstrap |
-| GET | `/actuator/health/liveness` | Liveness probe | Spring Boot Actuator |
-| GET | `/actuator/health/readiness` | Configured dependency readiness | Spring Boot Actuator |
+| GET | `/v1/health` | Public operational endpoint | Java process liveness |
+| GET | `/v1/info` | Public operational endpoint | Non-sensitive service metadata |
+| GET | `/actuator/health/liveness` | Public probe | Process liveness |
+| GET | `/actuator/health/readiness` | Public probe | Configured dependency readiness |
+| POST | `/internal/v1/publications/:publicationId/articles/:articleId/revisions` | Single-use signed server-to-server BFF token | Save one complete immutable draft revision |
 
-The Java module now contains an internal ArticleRevisionCommandService, a pure editorial workflow policy and a daylight-saving-safe publication time resolver. These are not HTTP routes and cannot be called by the Next.js BFF yet. The active Next.js/Prisma API remains the only application write path.
+The private endpoint is protected by an HS256 service token with exact issuer/audience/scope validation, a maximum 60-second lifetime and a unique `jti` persisted once in PostgreSQL. The subject comes from the verified signature only. Java loads the publication's organization and checks active organization/publication membership and the author's explicit article assignment from PostgreSQL; browser-supplied user IDs, roles and organization IDs are not trusted.
 
-Java internal workflow decisions use a stable WorkflowErrorCode enum, including membership, ownership, revision, concurrency, idempotency, timezone and content errors. No Java REST error envelope or generated TypeScript client is exposed yet. The legacy REST handlers still use the existing human-readable error contract.
+The server-only Next.js helper is `src/lib/java-editorial-client.ts`. It calls `getSession()` internally, creates a 45-second service token, requires HTTPS outside local development, and uses no-store requests with redirects disabled and a timeout. Its generated types come from the OpenAPI contract through `npm run generate:editorial-api`.
 
-Before any BFF route is delegated to Java, the repository still needs short-lived Next-to-Java service authentication with issuer, audience, expiry and replay checks; a verified principal adapter deriving permissions from stored memberships; REST command endpoints with stable error envelopes and OpenAPI; generated or contract-validated TypeScript client types; and end-to-end tests preserving cookie, logout/revocation, CSRF, origin and rate-limit guarantees. Browser-supplied user IDs, roles and publication permissions must never be trusted.
-
-Do not configure both systems to write the same records.
-
+The helper is not yet called by the existing CMS routes or editor UI. Next.js/Prisma remains the sole active writer and the existing GraphQL/read/search paths remain on Prisma. Do not enable both writers.
 
 ## Java internal editorial command
 
