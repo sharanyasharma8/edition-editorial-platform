@@ -125,6 +125,21 @@ class FlywayLegacyUpgradeTest {
                       AND "status" = 'ACTIVE'
                     """)).isEqualTo(1);
 
+            assertThat(queryLong(jdbc, schema, """
+                    SELECT COUNT(*) FROM "OrganizationMembership"
+                    WHERE "organizationId" = 'org_legacy_edition'
+                      AND "userId" = 'clxlegacyuserauthor01'
+                      AND "role" = 'MEMBER'
+                      AND "status" = 'ACTIVE'
+                    """)).isEqualTo(1);
+
+            // The legacy global AUTHOR role does not prove publication access.
+            // An administrator must explicitly grant a publication membership.
+            assertThat(queryLong(jdbc, schema, """
+                    SELECT COUNT(*) FROM "PublicationMembership"
+                    WHERE "userId" = 'clxlegacyuserauthor01'
+                    """)).isZero();
+
             // Legacy partial history is retained as-is, not recast as a full revision.
             assertThat(queryLong(jdbc, schema, """
                     SELECT COUNT(*) FROM "ArticleVersion"
@@ -208,12 +223,20 @@ class FlywayLegacyUpgradeTest {
 
             statement.executeUpdate("""
                     INSERT INTO "User" ("id", "email", "name", "role", "passwordHash")
-                    VALUES (
+                    VALUES
+                    (
                       'clxlegacyusereditor01',
                       'editor@legacy.example',
                       'Legacy Editor',
                       'EDITOR',
-                      'scrypt$legacy-fixture-hash'
+                      'scrypt$legacy-editor-fixture-hash'
+                    ),
+                    (
+                      'clxlegacyuserauthor01',
+                      'author@legacy.example',
+                      'Legacy Author User',
+                      'AUTHOR',
+                      'scrypt$legacy-author-fixture-hash'
                     )
                     """);
 
