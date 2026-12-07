@@ -4,7 +4,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.Array;
 import java.sql.PreparedStatement;
-import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.HexFormat;
@@ -106,7 +105,8 @@ public class ArticleRevisionCommandService {
         String galleryJson = writeJson(
                 command.content().galleryImages() == null ? List.of() : command.content().galleryImages());
         String seoJson = writeJson(
-                command.content().seoMetadata() == null ? Map.of() : command.content().seoMetadata());
+                command.content().seoMetadata() == null
+                        ? Map.of() : new TreeMap<>(command.content().seoMetadata()));
         String contentHash = hashRevisionContent(command.content(), galleryJson, seoJson);
 
         insertImmutableRevision(
@@ -195,7 +195,7 @@ public class ArticleRevisionCommandService {
     private ArticleRow loadArticleForUpdate(SaveArticleRevisionCommand command) {
         try {
             return jdbc.queryForObject("""
-                    SELECT a."id", a."publicationId", a."authorId", a."status"::text AS "status",
+                    SELECT a."id", a."publicationId", p."organizationId", a."authorId", a."status"::text AS "status",
                            a."aggregateVersion", a."currentRevisionId", a."publishedRevisionId",
                            a."approvedRevisionId", a."scheduledRevisionId"
                     FROM "Article" a
@@ -209,6 +209,7 @@ public class ArticleRevisionCommandService {
                     (rs, rowNum) -> new ArticleRow(
                             rs.getString("id"),
                             rs.getString("publicationId"),
+                            rs.getString("organizationId"),
                             rs.getString("authorId"),
                             ArticleStatus.valueOf(rs.getString("status")),
                             rs.getLong("aggregateVersion"),
@@ -323,7 +324,7 @@ public class ArticleRevisionCommandService {
                         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?::jsonb,
                         1, ?, ?, ?, ?, ?
                     )
-                    """, Statement.RETURN_GENERATED_KEYS);
+                    """);
             statement.setString(1, revisionId);
             statement.setString(2, command.articleId());
             statement.setInt(3, revisionNumber);
@@ -354,7 +355,7 @@ public class ArticleRevisionCommandService {
     private boolean cancelOutstandingSchedule(ArticleRow article, String articleId) {
         if (article.status() != ArticleStatus.SCHEDULED) return false;
 
-        jdbc.update("""
+        int cancelled = jdbc.update("""
                 UPDATE "ScheduledPublicationJob"
                 SET "status" = 'CANCELLED',
                     "leaseOwner" = NULL,
@@ -364,7 +365,7 @@ public class ArticleRevisionCommandService {
                   AND "revisionId" = ?
                   AND "status" IN ('READY', 'RETRY', 'LEASED')
                 """, articleId, article.scheduledRevisionId());
-        return true;
+        return cancelled > 0;
     }
 
     private int updateWorkingArticle(
@@ -443,18 +444,17 @@ public class ArticleRevisionCommandService {
                     "actorUserId", "actorLabel", "eventType", "schemaVersion",
                     "payload", "occurredAt"
                 )
-                VALUES (?, (SELECT "organizationId" FROM "Publication" WHERE "id" = ?),
-                        ?, ?, ?, ?, ?, 'article.revision-created', 1, ?::jsonb, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'article.revision-created', 1, ?::jsonb, ?)
                 """,
                 "audit_" + UUID.randomUUID().toString().replace("-", ""),
-                article.publicationId(),
+                article.organizationId(),
                 article.publicationId(),
                 article.id(),
                 revisionId,
                 actorUserId,
                 actorLabel,
                 payload,
-                occurredAt);
+                Timestamp.from(occurredAt));
     }
 
     private void appendOutboxEvent(
@@ -466,7 +466,7 @@ public class ArticleRevisionCommandService {
             Instant occurredAt) {
         String eventKey = article.id() + ":" + aggregateVersion + ":article.revision-created";
         String payload = writeJson(Map.of(
-                "organizationId", articleOrganizationId(article.id()),
+                "organizationId", article.organizationId(),
                 "publicationId", article.publicationId(),
                 "articleId", article.id(),
                 "revisionId", revisionId,
@@ -488,18 +488,9 @@ public class ArticleRevisionCommandService {
                 article.id(),
                 aggregateVersion,
                 payload,
-                occurredAt,
-                occurredAt,
-                occurredAt);
-    }
-
-    private String articleOrganizationId(String articleId) {
-        return jdbc.queryForObject("""
-                SELECT p."organizationId"
-                FROM "Article" a
-                JOIN "Publication" p ON p."id" = a."publicationId"
-                WHERE a."id" = ?
-                """, String.class, articleId);
+                Timestamp.from(occurredAt),
+                Timestamp.from(occurredAt),
+                Timestamp.from(occurredAt));
     }
 
     private RevisionSaveResult findIdempotentReplay(
@@ -521,7 +512,7 @@ public class ArticleRevisionCommandService {
                 command.publicationId(),
                 SAVE_OPERATION,
                 command.idempotencyKey(),
-                now);
+                Timestamp.from(now));
 
         int inserted = jdbc.update("""
                 INSERT INTO "CommandIdempotency" (
@@ -695,6 +686,7 @@ public class ArticleRevisionCommandService {
     private record ArticleRow(
             String id,
             String publicationId,
+            String organizationId,
             String authorId,
             ArticleStatus status,
             long aggregateVersion,
