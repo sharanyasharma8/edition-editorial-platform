@@ -138,3 +138,10 @@ Not implemented or not yet externally verified:
 - Recovery acceptance requires a real restore, row-count/hash reconciliation, and end-to-end reader/CMS smoke tests.
 
 No production row counts, data hashes, baseline operation, restore duration or cutover outcome are claimed by this branch.
+
+
+## Flyway V7 — single-use internal service request nonces
+
+`V7__add_single_use_service_request_nonces.sql` creates `ServiceRequestNonce(jti, expiresAt, createdAt)`. It contains no bearer token or signature. The Java internal-authentication filter inserts a verified service-token `jti` with its expiry before invoking the controller; a duplicate key is rejected as a replay. Expired rows are removed during authenticated internal requests, and the expiry index supports cleanup.
+
+The clean PostgreSQL test and populated V1-to-latest fixture include V7. This verifies schema creation and the one-time replay table's availability. It is not a production token-throughput or race/load test.
