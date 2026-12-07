@@ -4,7 +4,7 @@
 
 - HTTP-only, `SameSite=Lax` session cookie with an eight-hour expiry.
 - Production requires `SESSION_SECRET` with at least 32 characters; the Render Blueprint generates it rather than committing a value.
-- Production demo-auth credentials must be supplied explicitly. Local example passwords are no longer accepted as production fallbacks.
+- Demo credentials are permitted outside production. In production, demo authentication is allowed only when both `RENDER_FREE_DEMO=true` and `ENABLE_DEMO_AUTH=true` identify the isolated Render Free portfolio profile. A normal production deployment must use database-backed accounts; production demo credentials have no hard-coded fallbacks.
 - DB-backed accounts use scrypt password hashes and timing-safe verification when `EDITION_USE_DB=true`.
 - Public GraphQL content resolvers expose published stories only, with bounded request, page-size and search arguments.
 - CMS routes enforce author ownership and editor-only publishing.
@@ -17,21 +17,23 @@
 
 ## Render Free demo security boundary
 
-The root `render.yaml` creates one Singapore-region Free web service. Its explicit profile is a portfolio demo:
+The root `render.yaml` creates one Singapore-region Free web service. Its demo-auth exception is deliberately narrow:
 
-- `EDITION_USE_DB=false`: editorial content is read from the checked-in JSON seed, and CMS changes are written to local JSON files.
-- `ENABLE_DEMO_AUTH=true`: login uses the two environment-configured demo accounts. Set unique, long editor and author passwords in the Render Blueprint creation flow; never share or commit them.
-- `REDIS_URL` is unset: rate limiting uses process memory because this Blueprint runs one instance.
-- `AI_PROVIDER=demo`: suggestions are deterministic and labelled as illustrative; there is no separate AI service or external provider.
-- No Render Postgres, Key Value, cron job, worker, or persistent disk is created. No AWS account or AWS resource is required.
+- `NODE_ENV=production`, `RENDER_FREE_DEMO=true` and `ENABLE_DEMO_AUTH=true` are all required before demo identities are accepted.
+- The Blueprint defines editor/author email addresses and prompts for unique passwords through private `sync: false` values. Production code has no example-password fallback. Never put the actual passwords in Git, issue comments, logs or screenshots.
+- `EDITION_USE_DB=false`: this isolated portfolio profile uses local JSON storage. Studio edits, revisions and media uploads are ephemeral and can disappear on restart, spin-down or redeploy. Do not store important editorial data or real customer accounts here.
+- A normal production deployment with `RENDER_FREE_DEMO` or `ENABLE_DEMO_AUTH` absent rejects demo identities. With `EDITION_USE_DB=true`, login uses database-backed scrypt password hashes and fails closed when the user store is unavailable.
+- `REDIS_URL` is unset: rate limiting uses process memory in the single-instance demo and is not a production-grade distributed limiter.
+- `AI_PROVIDER=demo`: suggestions are deterministic; no external provider is called.
+- No Render Postgres, Key Value, cron job, worker or persistent disk is created. Scheduled stories do not publish automatically.
 
-Render Free services have an ephemeral filesystem. Local CMS edits, revisions, media uploads, and upload manifests can disappear when the service spins down, restarts, or redeploys. The service may sleep after inactivity. Do not store real editorial content, user records, or irreplaceable media in this environment.
+The deployment is suitable for a resettable portfolio demonstration, not durable editorial operations.
 
 ## Before using the application for real editorial work
 
 1. Move to a paid or otherwise durable database and run Prisma migrations; do not rely on the local JSON store.
 2. Use durable object storage for media and verify retention, access control, encryption, and backup policy.
-3. Disable demo authentication and provision database-backed accounts with a reviewed onboarding process. Add MFA, password reset, invitations, and credential rotation.
+3. Provision database-backed accounts with a reviewed onboarding process. Keep demo authentication restricted to the isolated Render Free profile. Use database-backed accounts elsewhere and add MFA, password reset, invitations, and credential rotation.
 4. Use a shared Redis-compatible service for distributed rate limiting if multiple instances are deployed.
 5. Add durable scheduled publishing. Render cron jobs are separate billable services; the free Blueprint does not create one.
 6. Review privacy, retention, data-processing terms, and editor training before enabling external model processing. External AI requires an operator-controlled flag and explicit per-request editor consent.

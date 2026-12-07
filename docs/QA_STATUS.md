@@ -1,6 +1,6 @@
 # EDITION QA status
 
-**Snapshot date:** 1 December 2026  
+**Snapshot date:** 7 December 2026  
 **Release branch:** `deploy/edition-production-readiness`  
 **Pull request:** [#3 — Prepare EDITION for Render Free](https://github.com/sharanyasharma8/edition-editorial-platform/pull/3)
 
@@ -8,7 +8,7 @@
 
 The release branch targets one Render Free web service in Singapore. The root `render.yaml` creates no database, Redis-compatible Key Value store, AI sidecar, worker, cron job, or persistent disk. The app uses local JSON demo storage and deterministic AI responses.
 
-The current CI workflow validates the Blueprint and retains the existing app, browser, Compose, Storybook, Lighthouse, and AI checks. Check the PR's latest GitHub Actions run for the exact commit-level status; the earlier pre-Render baseline below is historical evidence, not proof that the new deployment branch has passed.
+The release branch continues to run the web, browser, Compose, Storybook, Lighthouse, Render Blueprint and AI checks. The separate architecture PR #4 is stacked on this branch and is not yet part of `main` or the live Render deployment. The current PR #4 head has a separate, successful full CI run documented below.
 
 ## Historical verified baseline
 
@@ -33,7 +33,7 @@ Lighthouse artifact: [JSON and HTML reports](https://github.com/sharanyasharma8/
 - The start command runs the standalone Next.js server; no Docker image or AWS infrastructure is required.
 - Render supplies the public URL through `RENDER_EXTERNAL_URL`, which is mapped to `NEXT_PUBLIC_SITE_URL`.
 - Render generates `SESSION_SECRET`; editor and author demo passwords are supplied privately through Blueprint sync prompts.
-- Production authentication no longer falls back to repository example passwords when demo credentials are missing.
+- Production demo authentication is allowed only when both `RENDER_FREE_DEMO=true` and `ENABLE_DEMO_AUTH=true` identify the isolated Render Free profile. Editor/author passwords are private Blueprint sync values; production credentials have no repository-example fallback.
 - `RENDER_FREE_DEMO=true` lets the health endpoint report the intentionally absent database, Redis, and FastAPI sidecar as skipped dependencies. A configured dependency that fails still fails readiness.
 - The AI UI remains in deterministic demo mode and makes no external AI calls.
 
@@ -47,7 +47,7 @@ Evidence supplied by the project owner on 1 December 2026:
 - Opening `/api/health` in the browser returned JSON with `"status":"ok"`, `"service":"edition-web"`, and `"profile":"render-free-demo"`.
 - The response listed `"web":true` in `checks` and included `database`, `redis`, and `ai-service` in `skippedDependencies`. The skipped list is the important qualification: those optional services are intentionally not deployed by the Free Blueprint; the aggregate true flags must not be read as proof that PostgreSQL, Redis, or the AI sidecar are running.
 
-This verifies that Render reports the web service Live and the app's health endpoint responds. The homepage/article experience, sign-in, role permissions, CMS writes, media uploads, and AI helper still need manual browser smoke tests. The assistant's web retrieval could not independently fetch the Render hostname, so the health verification in this log is grounded in the owner's screenshots rather than a separate remote probe.
+This verifies that Render reported the web service Live and the app's health endpoint responded on 1 December 2026. The later GitHub CI checks verify sign-in, role permissions, Compose CMS readiness, GraphQL published-only visibility, media workflow and other behavior in isolated test environments; they are not a new smoke test of the live Render URL. The live homepage/article experience, role permissions, writes, media and AI helper therefore still need a fresh manual browser check on the deployed service. The health verification recorded here is grounded in the owner's screenshots rather than an independent remote probe.
 
 Follow [the Render deployment runbook](./RENDER_DEPLOYMENT.md) for the expected one-service Free configuration and remaining smoke tests. Do not add a Free Postgres database for long-term data because Render Free Postgres expires after 30 days.
 
@@ -93,3 +93,100 @@ cd services/ai
 pytest -q
 python evaluate.py
 ```
+
+
+## Edition 2.0 migration and verification status — 7 December 2026
+
+**Working branch:** `architecture/edition-2.0-foundation`  
+**Draft PR:** [#4 — Java/Flyway migration foundation](https://github.com/sharanyasharma8/edition-editorial-platform/pull/4)  
+**PR #4 base:** `deploy/edition-production-readiness` (stacked on PR #3; not a main-branch release)  
+**Latest fully verified implementation head:** `687c4ff1e5711d3d6157042ac16ae15c66086024`  
+**PR #4 state:** open, draft, unmerged.  
+**PR #3 state:** open, non-draft, targets `main`.
+
+### Current implementation status
+
+| Area | Current state | Evidence and boundary |
+|---|---|---|
+| Existing product | **PRESERVED** | THE EDIT and FORM continue to use the current Next.js application, GraphQL, REST routes, Studio, search, taxonomy, media, galleries, revisions, previews, sitemap and robots. The Java foundation has not replaced existing product paths. |
+| Java/Spring Boot service | **IMPLEMENTED** | Separate Java 21 / Spring Boot 4.2.0 Maven module, Spring MVC, JDBC, PostgreSQL, Actuator, Flyway and non-root Docker image. The service is not deployed as the active writer. |
+| Flyway V1–V7 | **IMPLEMENTED — POSTGRESQL CI VERIFIED** | Seven migrations: effective legacy Prisma schema; tenancy/revision/durable-delivery structures; explicit contributor assignment; deferred revision-pointer constraints; workflow state separate from reader visibility; publication-membership assignment constraints; one-use service-request nonces. Existing CUID identifiers remain PostgreSQL TEXT. |
+| Clean PostgreSQL migration | **PASS — V1–V7** | CI applied all seven migrations to a clean PostgreSQL 16 schema. Schema checks cover legacy text IDs, revision pointers, tenant tables and migration history. |
+| Populated legacy upgrade fixture | **PASS — SYNTHETIC FIXTURE THROUGH V7** | Isolated synthetic PostgreSQL schema retains legacy publication/user/author/article/version/media data and verifies migration provenance, no invented membership/assignment or reviewer identity, no inferred schedule job/timezone confirmation, append-only revision history and successful upgrade through V7. This is not a real production database migration. |
+| Prisma data reconciliation | **IMPLEMENTED — NOT RUN ON REAL DATA** | `scripts/reconcile-prisma-data.ts` computes entity counts and SHA-256 digests, checks article/publication, article/author and version/article links, and counts missing local-media references in a PostgreSQL Repeatable Read snapshot. There is no live source database snapshot or source/target report. |
+| Java draft-revision transaction | **IMPLEMENTED — 10 POSTGRESQL SCENARIOS PASS** | Complete immutable revision snapshots and SHA-256 hashes; organization/publication membership; explicit author assignment; authorization and article-row locking; aggregate-version checks; scoped idempotency and conflicting-key rejection; relevant schedule cancellation; transactional audit/outbox; preservation of the currently published reader projection while a draft advances. |
+| Workflow policy | **IMPLEMENTED — 18 TESTS PASS** | Pure decision policy covers submit/review, request changes, approve/reject, publish/schedule, cancel, unpublish, archive/restore and scheduler-only publication. Most transitions do not yet have matching database-backed Java command transactions. |
+| Timezone/DST resolution | **IMPLEMENTED — 7 TESTS PASS** | Local publication-time resolution handles ordinary times, nonexistent spring-forward times, ambiguous autumn overlaps requiring an explicit offset, invalid offsets and invalid zones. |
+| Content validation | **IMPLEMENTED — 6 TESTS PASS** | Paragraph/heading/quote format, raw HTML rejection, HTTPS/local media safety, path traversal rejection (including encoded traversal), alt text/credits, gallery limits and scalar SEO metadata. |
+| BFF-to-Java authentication | **IMPLEMENTED — JAVA CI VERIFIED** | HS256 signature, exact issuer/audience/scope, subject, issue/expiry and maximum lifetime checks; PostgreSQL one-use `jti` nonce persistence and replay rejection. The filter protects only `/internal/v1/**`. Missing secret fails closed. |
+| Private Java revision endpoint | **IMPLEMENTED — JAVA CI VERIFIED** | `POST /internal/v1/publications/{publicationId}/articles/{articleId}/revisions`. Actor comes from the verified signed token; organization is resolved from the publication; membership and assignment are rechecked in PostgreSQL. |
+| OpenAPI and TypeScript generation | **IMPLEMENTED — FULL WEB CI VERIFIED** | OpenAPI 3.1 contract describes the private revision command and stable error envelope. `openapi-typescript` generation runs before dev, typecheck and build; generated declarations are reproducible build output and ignored by Git. |
+| Next.js server-only BFF helper | **IMPLEMENTED — NOT WIRED INTO CMS ROUTES** | `src/lib/java-editorial-client.ts` calls the existing `getSession()`, derives the actor itself, issues a short-lived service token, requires HTTPS outside local development and calls Java with no-store, redirect rejection and timeout. Existing editor/API routes do not call it yet. |
+| Demo authentication and rate limiting | **IMPLEMENTED — RENDER/CI VALIDATED** | Production demo identities are accepted only when both `RENDER_FREE_DEMO=true` and `ENABLE_DEMO_AUTH=true` are explicit. Render passwords are private Blueprint sync values; no production example-password fallback exists. Production rate limiting fails closed if Redis is unavailable. The PostgreSQL E2E job now provisions Redis and sets `REDIS_URL` rather than disabling rate limiting. |
+| Session revocation | **SCHEMA ONLY — NOT INTEGRATED** | `UserSession` exists, but the existing stateless Next.js session cookie/logout lifecycle is not yet backed by revocable server-side session IDs. Existing scrypt password verification remains on the Next.js DB path. |
+| Full editorial command parity | **NOT IMPLEMENTED** | Java has the draft-revision transaction and pure workflow policy. Complete DB-backed create, submit/review, approve/reject, publish, schedule/cancel, unpublish and archive command parity is still required. |
+| Scheduler, outbox and cache consumers | **SCHEMA + REVISION-SAVE EVENT ONLY** | Job/lease, outbox, audit and consumer receipt structures exist. Durable scheduler/recovery, outbox consumer, retry/dead-letter handling and cache invalidation workers are not implemented. |
+| Java reader APIs and Next.js read migration | **NOT IMPLEMENTED** | GraphQL, search, article pages, sitemap and public readers still use Prisma and the existing public projection. They have not switched to immutable `publishedRevisionId` snapshots. |
+| Prisma writer retirement/cutover | **NOT IMPLEMENTED** | Prisma remains the sole active product writer and schema migration path. No dual writes or production writer switch have been introduced. |
+| Real database baseline/reconciliation/recovery | **NOT EXECUTED** | No real populated Prisma database has been baselined or migrated; no production before/after row/hash/media report, restore test or rollback rehearsal exists. |
+| Production deployment/load/security review | **NOT VERIFIED** | No Java production deployment, load test, penetration test or independent security review has been completed. |
+
+### Verified Java/Flyway evidence
+
+[Java CI run 47818083223](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47818083223) passed on the current implementation head `687c4ff1`.
+
+The PostgreSQL-enabled Maven execution reported **55 tests, zero failures, zero errors and zero skips**. It includes:
+- 10 PostgreSQL revision-save command scenarios;
+- 6 editorial content-validator tests;
+- 18 workflow-policy tests;
+- 7 timezone/DST tests;
+- 7 service-token verifier tests;
+- 2 internal service-authentication/replay tests;
+- 1 clean Flyway database test;
+- 1 populated synthetic legacy upgrade test;
+- 3 service-info tests.
+
+The same run applied V1–V7 to the clean PostgreSQL schema and upgraded the populated synthetic legacy fixture through V7. The H2/unit phase also reports 55 discovered tests with 14 PostgreSQL-only cases skipped by design; the PostgreSQL-enabled phase then ran all 55 with zero skips.
+
+### Verified full application CI evidence
+
+[Full application CI run 47818083228](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47818083228) completed with **7/7 jobs successful** on the same source head `687c4ff1`.
+
+| Job | Result | Exact verification |
+|---|---|---|
+| Web quality and production build | **PASS** | Prisma generation/validation, TypeScript, ESLint, Vitest 10 files / 30 tests, Next.js production build and static generation. |
+| Storybook production build | **PASS** | Production Storybook build completed. |
+| Render Free Blueprint validation | **PASS** | Exactly one Singapore Free web service, correct profile gates, private password sync values, no database/worker/cron resource. |
+| AI service contract and evaluation | **PASS** | FastAPI contracts and deterministic evaluation checks. This is not a live-provider factuality or editorial-quality certification. |
+| Docker Compose integration smoke | **PASS** | Compose config validated; PostgreSQL, Redis, AI and web services started; app readiness passed; seeded editor authenticated; GraphQL returned published stories only; services were torn down. |
+| Browser E2E against PostgreSQL | **PASS — 9/9** | PostgreSQL migration, seed, repeat-seed password-preservation check, Next build, Chromium install and all nine Playwright tests passed. |
+| Lighthouse lab measurements | **PASS** | Twelve desktop samples across four reader routes, three samples per route. |
+
+**Vitest coverage caveat:** the suite passed, but the V8 aggregate report shows 7.87% statements, 88.09% branches and 80.76% functions across the collected source set. The CI step does not enforce a global statement-coverage threshold; 7.87% is not broad application coverage and should not be presented as such. Coverage artifact: [edition-unit-coverage](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47818083228/artifacts/16058726667).
+
+**Lighthouse measurements:** all 12 samples scored 100 for Performance, Best Practices and SEO. The two publication homepages scored 98 for Accessibility; the two article pages scored 100. These are repeatable local desktop lab samples, not field Core Web Vitals or formal WCAG 2.2 AA certification. Reports: [edition-lighthouse-reports](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47818083228/artifacts/16058832777).
+
+**Playwright and Compose artifacts:** [PostgreSQL Playwright results](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47818083228/artifacts/16059340384) and [Compose service logs](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47818083228/artifacts/16058003016).
+
+### Resolved CI defects
+
+1. The seed script requires explicit editor and author passwords of at least 12 characters. The PostgreSQL E2E environment had omitted them, and the Compose web container did not pass them through. CI now supplies isolated, non-production test passwords; Compose supplies local-only defaults. Both seed and repeat-seed password-preservation checks pass.
+2. The first Redis-less PostgreSQL browser run failed closed by design: Studio login returned “Sign-in protection is temporarily unavailable”, and GraphQL returned a non-OK rate-limit-protection response because production-mode `consumeRateLimit` requires Redis. The E2E job now provisions health-checked Redis and sets `REDIS_URL`; production rate limiting was not weakened. The subsequent browser suite passes 9/9.
+
+### Render deployment status versus CI evidence
+
+PR #3 remains the Render deployment-readiness branch targeting `main`; PR #4 is stacked on it and is not merged. The public Render URL was owner-verified as Live and its health endpoint responded on 1 December 2026. The current CI evidence above is from GitHub-hosted isolated test deployments, not a fresh manual smoke test of the live Render URL. The Render Free profile remains a resettable portfolio demo with local JSON data and ephemeral filesystem; do not use it for durable editorial/customer data.
+
+### Remaining gates before Java becomes authoritative
+
+1. Integrate server-side session IDs, expiry, revocation, rotation and logout while preserving the existing HTTP-only cookie, scrypt hashes, same-origin/CSRF and rate-limiting guarantees.
+2. Complete Java command parity for the full editorial workflow; each state transition must atomically persist state, audit and outbox data.
+3. Implement and test durable scheduler, outbox and cache consumers, including crash recovery, expired leases, duplicate delivery, retry/backlog handling and invalidation failure modes.
+4. Migrate GraphQL, search, sitemap and public page reads to exact immutable published revisions; verify draft/scheduled isolation and publication-scoped cache behavior.
+5. Run an explicit Flyway baseline and V1–V7 migration against a disposable copy of a real populated Prisma database; collect source/target row counts, relationships, SHA-256 hashes and media reconciliation.
+6. Rehearse backup restore, migration interruption, rollback/forward repair and deployment recovery.
+7. Improve application-wide automated test coverage; current suite is green but the aggregate statement coverage is low.
+8. Complete manual browser smoke tests on the live Render URL, and complete load/security/privacy/accessibility reviews before production claims.
+9. Only then perform a controlled single-writer cutover: stop Prisma writes/migrations in the same release Java becomes the sole writer. Do not dual-write or silently fall back to JSON.
+
+PR #4 remains draft and unmerged. The current Next.js/Prisma application remains the active product and sole write authority. This branch is a tested migration foundation, not a production-ready Java cutover.

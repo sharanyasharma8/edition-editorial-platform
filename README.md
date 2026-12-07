@@ -13,9 +13,9 @@ Each publication has its own identity while sharing the same Next.js application
 
 ## Project status
 
-EDITION is deployed as a **Render Free portfolio demo** at the URL above. The Render dashboard showed the service as **Live** on commit `254396c`, and the owner-provided `/api/health` response reported `status: ok` with the `render-free-demo` profile on 1 December 2026. This confirms the service started and its app health endpoint responded. The response separately lists `database`, `redis`, and `ai-service` under `skippedDependencies`; those optional services are not provisioned in this Free profile. Reader-page, login, CMS-write, and upload smoke tests remain to be completed.
+EDITION is deployed as a **Render Free portfolio demo** at the URL above. The Render dashboard showed the service as **Live** on commit `254396c`, and the owner-provided `/api/health` response reported `status: ok` with the `render-free-demo` profile on 1 December 2026. This confirms the service started and its app health endpoint responded. The response separately lists `database`, `redis`, and `ai-service` under `skippedDependencies`; those optional services are not provisioned in this Free profile. Reader-page smoke testing remains to be completed. The Render Free profile is a resettable editorial demo: the Blueprint accepts private editor/author passwords, but it does not provision a database, Redis, background workers or durable storage. The owner-verified deployment is on the PR #3 branch; its reader and Studio sign-in/write paths still need a fresh smoke test.
 
-This profile intentionally uses checked-in sample content, local JSON demo storage, and deterministic in-app AI responses. It does not provision a database, Redis, a separate AI service, a background worker, scheduled publishing, or persistent disk. It is suitable for demonstrating the product, not for storing important editorial data or operating a production publication.
+This profile serves checked-in sample content and deterministic in-app AI responses. It does not provision a database, Redis, a separate AI service, a background worker, scheduled publishing, or persistent disk. Demo login is enabled only for the explicit Render Free profile through `RENDER_FREE_DEMO=true` and `ENABLE_DEMO_AUTH=true`; its editor/author passwords are private Blueprint sync values. CMS edits and media uploads use ephemeral local storage and may disappear after restart or redeploy. This is a portfolio demo, not a production publication.
 
 - [Render deployment guide](./docs/RENDER_DEPLOYMENT.md)
 - [QA status and verification evidence](./docs/QA_STATUS.md)
@@ -122,7 +122,7 @@ Copy-Item .env.example .env.local
 Edit `.env.local` before starting the app:
 
 - Set `SESSION_SECRET` to a long, random value.
-- Set `ENABLE_DEMO_AUTH=true` to enable local demo logins.
+- Local demo login is available outside production. Production demo login is rejected unless both `RENDER_FREE_DEMO=true` and `ENABLE_DEMO_AUTH=true` identify the isolated Render Free portfolio profile.
 - Keep `EDITION_USE_DB=false` for the local JSON demo.
 - Keep `AI_PROVIDER=demo` for deterministic AI suggestions.
 
@@ -144,7 +144,7 @@ The example environment file contains these local-only defaults:
 | Editor | `editor@edition.studio` | `edition-demo-pass` |
 | Author | `author@edition.studio` | `author-demo-pass` |
 
-You can replace the email addresses and passwords with `DEMO_EDITOR_EMAIL`, `DEMO_EDITOR_PASSWORD`, `DEMO_AUTHOR_EMAIL`, and `DEMO_AUTHOR_PASSWORD`. Do not use the example passwords on a public deployment. Render asks for separate private editor and author passwords through Blueprint configuration; they are not stored in this README.
+You can replace the local email addresses and passwords with `DEMO_EDITOR_EMAIL`, `DEMO_EDITOR_PASSWORD`, `DEMO_AUTHOR_EMAIL`, and `DEMO_AUTHOR_PASSWORD`. These are development defaults only. The Render Blueprint asks for separate unique editor and author passwords as private sync values; it does not store them in source control. Do not reuse local demo passwords.
 
 ### Optional: run the full Docker Compose stack
 
@@ -205,7 +205,7 @@ The repository-root [`render.yaml`](./render.yaml) is a Render Blueprint. It def
 | Region | Singapore |
 | Plan | Free |
 | Health check | `/api/health` |
-| Content mode | Local JSON demo repository |
+| Content mode | Local JSON demo repository; ephemeral CMS writes |
 | AI mode | Deterministic in-app demo |
 | Additional services | None |
 
@@ -215,7 +215,7 @@ To create another deployment:
 2. Select **New → Blueprint** and connect this GitHub repository.
 3. Select the branch containing `render.yaml` (currently `deploy/edition-production-readiness`).
 4. Review the Blueprint. It should create exactly one Singapore-region Free web service—no database, Key Value store, worker, cron job, or persistent disk.
-5. Supply unique, long `DEMO_EDITOR_PASSWORD` and `DEMO_AUTHOR_PASSWORD` values when prompted. Keep them private. Render generates `SESSION_SECRET`.
+5. Render generates `SESSION_SECRET`. Supply unique editor and author passwords when prompted for the private `DEMO_EDITOR_PASSWORD` and `DEMO_AUTHOR_PASSWORD` sync values. The account emails are `editor@edition.studio` and `author@edition.studio`. Keep those passwords private; they are never committed.
 6. Apply the Blueprint and follow the build/deploy logs in the Render dashboard.
 7. When the service shows **Live**, open its `onrender.com` URL and check `/api/health`. The health endpoint should return HTTP 200 and identify the `render-free-demo` profile.
 
@@ -229,12 +229,44 @@ Render Free is intended for hobby projects, previews, and experimentation—not 
 
 - Free web services spin down after **15 minutes without inbound traffic**. The next request wakes the service, typically in about a minute.
 - Render includes **750 Free instance hours per workspace per calendar month**. Other Free services in the same workspace use the same allowance.
-- The filesystem is ephemeral. Local CMS edits, article versions, uploaded media, and media manifests can be lost when the service spins down, restarts, or redeploys.
+- The filesystem is ephemeral. CMS edits, article revisions and media uploads may be lost after spin-down, restart or redeploy; use sample content only and treat all writes as disposable.
 - Free Render Postgres expires after 30 days; this Blueprint does not create a database.
 - There is no persistent disk, Redis, background worker, or scheduled-publishing process in this profile. Scheduled stories will not publish automatically.
 - Render can restart Free services at any time. Do not use the demo for real customer accounts or important editorial data.
 
 See [Render's official Free instance documentation](https://render.com/docs/free) for current limits. Plan details can change.
+
+## Java editorial migration foundation
+
+The `services/editorial-api` module contains a Java 21 / Spring Boot 4.2 service with Spring MVC, JDBC, PostgreSQL, Actuator, Flyway V1–V7 and a non-root Docker image. It remains a staged architecture foundation: Next.js/Prisma is still the only active product writer and reader API.
+
+The Java domain includes a strict article-content validator, a daylight-saving-safe publication-time resolver, a pure workflow policy and a PostgreSQL-backed draft-revision command. Draft saves create complete immutable snapshots and SHA-256 hashes, recheck organization/publication membership and explicit author assignments, lock authorization and article rows, enforce aggregate-version concurrency and scoped idempotency, cancel relevant pending schedules, and write audit/outbox records in the same transaction. When editing a published story, the live reader projection and `publishedRevisionId` are preserved.
+
+The private Java command is exposed only to the server-side BFF:
+
+`POST /internal/v1/publications/{publicationId}/articles/{articleId}/revisions`
+
+It requires a short-lived, single-use HS256 service token with issuer `edition-next-bff`, audience `edition-editorial-api`, scope `editorial:write`, and a unique `jti` persisted in PostgreSQL. The subject comes from the signed token; Java rechecks stored membership and article assignment. OpenAPI 3.1 documents the contract, and TypeScript declarations are generated from it. The server-only Next.js helper is `src/lib/java-editorial-client.ts`; it derives the user from the existing session.
+
+**The endpoint and helper are not yet connected to the existing CMS routes or editor UI.** They do not replace Prisma or introduce dual writes. Session revocation is not integrated, and full create/review/approve/publish/schedule/unpublish/archive command parity, scheduler/outbox/cache workers, Java reader APIs and immutable-revision GraphQL/search migration are still outstanding.
+
+Flyway V1 is a clean-install schema matching the effective legacy Prisma schema; V2 adds tenancy, immutable revisions and durable delivery structures; V3 adds explicit contributor assignments; V4 defers revision-pointer constraints; V5 separates workflow state from reader visibility; V6 constrains assignments to publication membership; V7 adds one-time service-request nonce storage. The identifiers remain PostgreSQL TEXT values to preserve legacy CUIDs.
+
+**Migration evidence is synthetic, not production-data evidence.** Java CI run [47813320729](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47813320729) passed on source head `2273dfa13a5b3a9ff10b152d8a22742e1fef8fae`: 55 Java tests, zero failures/errors/skips, clean PostgreSQL V1–V7 installation, populated synthetic legacy upgrade through V7, all ten revision-save command scenarios, and service-token verification/replay tests. That Java result predates the later Compose/E2E environment-only changes; those changes do not modify Java sources.
+
+Run the Java module from the repository root:
+
+```bash
+mvn -B -ntp -f services/editorial-api/pom.xml verify
+```
+
+To include PostgreSQL integration tests, configure `EDITION_DATABASE_URL`, `EDITION_DATABASE_USERNAME` and `EDITION_DATABASE_PASSWORD` for a disposable database and run:
+
+```bash
+mvn -B -ntp -f services/editorial-api/pom.xml -Dedition.postgres.integration=true verify
+```
+
+See [the database migration guide](./docs/DATABASE_MIGRATION.md) for baseline, reconciliation and rollback procedures. No live Prisma database has been baselined or migrated, no Java production deployment/cutover has occurred, and no real source/target checksum report exists.
 
 ## Quality checks
 
@@ -271,18 +303,8 @@ Useful development commands:
 
 ### Latest recorded CI verification
 
-GitHub Actions run [#46654733256](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46654733256) passed **all seven jobs** on commit `254396c13e7567838851f897bbdba09654bcb9e4`:
-
-1. Web quality, unit tests, and Next.js production build.
-2. FastAPI contract tests and deterministic AI evaluation.
-3. Storybook production build.
-4. Docker Compose integration smoke test.
-5. Render Blueprint and Free-service boundary validation.
-6. PostgreSQL-backed Playwright browser tests.
-7. Lighthouse lab measurements.
-
-This CI run verifies the repository's automated checks; it does not verify the availability, runtime behaviour, or persistence of a particular Render deployment. After deployment, complete the smoke checks in [the QA status log](./docs/QA_STATUS.md).
-
+The Java/Flyway foundation and full application pipeline are tracked separately. See [the QA status log](./docs/QA_STATUS.md) for exact commit-level results, including the PostgreSQL-enabled Java run, the previous seed-configuration failures, and the rerun after the seed environment correction. A passed Java workflow does not establish a successful Next.js/Compose/browser deployment.
+ 
 ## Editorial content and data notes
 
 - New stories require an approved hero-image URL, meaningful alt text, and image credit.

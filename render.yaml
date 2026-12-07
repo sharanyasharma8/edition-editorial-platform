@@ -35,11 +35,11 @@ services:
       - key: ENABLE_DEMO_AUTH
         value: "true"
       - key: DEMO_EDITOR_EMAIL
-        value: "editor@edition.studio"
+        value: editor@edition.studio
       - key: DEMO_EDITOR_PASSWORD
         sync: false
       - key: DEMO_AUTHOR_EMAIL
-        value: "author@edition.studio"
+        value: author@edition.studio
       - key: DEMO_AUTHOR_PASSWORD
         sync: false
       - key: EDITION_USE_DB

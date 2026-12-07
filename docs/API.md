@@ -42,3 +42,34 @@ query HomeFeed($brand: String!, $limit: Int!) {
 ## Error contract
 
 Validation errors use HTTP 400 with a stable `error` message and, where relevant, Zod field details. Missing authentication returns 401; insufficient permission or invalid origin returns 403; rate limiting returns 429 with `Retry-After`; unavailable dependencies return 503. Clients should treat error text as user-facing guidance, not as a machine-readable code.
+
+
+## Java editorial API migration boundary
+
+The Java module retains separate operational endpoints and one private BFF-only editorial command. The OpenAPI 3.1 source of truth is `services/editorial-api/src/main/resources/openapi/editorial-api-v1.yaml`.
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/v1/health` | Public operational endpoint | Java process liveness |
+| GET | `/v1/info` | Public operational endpoint | Non-sensitive service metadata |
+| GET | `/actuator/health/liveness` | Public probe | Process liveness |
+| GET | `/actuator/health/readiness` | Public probe | Configured dependency readiness |
+| POST | `/internal/v1/publications/:publicationId/articles/:articleId/revisions` | Single-use signed server-to-server BFF token | Save one complete immutable draft revision |
+
+The private endpoint is protected by an HS256 service token with exact issuer/audience/scope validation, a maximum 60-second lifetime and a unique `jti` persisted once in PostgreSQL. The subject comes from the verified signature only. Java loads the publication's organization and checks active organization/publication membership and the author's explicit article assignment from PostgreSQL; browser-supplied user IDs, roles and organization IDs are not trusted.
+
+The server-only Next.js helper is `src/lib/java-editorial-client.ts`. It calls `getSession()` internally, creates a 45-second service token, requires HTTPS outside local development, and uses no-store requests with redirects disabled and a timeout. Its generated types come from the OpenAPI contract through `npm run generate:editorial-api`.
+
+The helper is not yet called by the existing CMS routes or editor UI. Next.js/Prisma remains the sole active writer and the existing GraphQL/read/search paths remain on Prisma. Do not enable both writers.
+
+## Java internal editorial command
+
+The OpenAPI 3.1 source of truth is `services/editorial-api/src/main/resources/openapi/editorial-api-v1.yaml`. It documents the private revision-save operation and its typed request, response and error schemas. TypeScript types are generated from this contract by `npm run generate:editorial-api`; `predev`, `pretypecheck` and `prebuild` run generation automatically. The generated declaration is intentionally ignored by Git because it is a reproducible build artifact.
+
+| Method | Path | Authentication | Purpose |
+|---|---|---|---|
+| POST | `/internal/v1/publications/:publicationId/articles/:articleId/revisions` | Single-use short-lived BFF HS256 token | Save complete immutable draft revision |
+
+The service token is limited to 60 seconds, bound to issuer and audience, has the `editorial:write` scope, and includes a one-time `jti`. Java stores the `jti` in PostgreSQL and rejects duplicate use. Its subject is taken only from the verified signature; publication role and article assignment are read from stored membership records.
+
+Java errors use `{ code, message, requestId }` with stable machine-readable codes. The Next.js server-only client maps these to `JavaEditorialApiError`. The helper is not yet called by the existing editor routes; do not perform dual writes.

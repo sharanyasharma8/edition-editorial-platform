@@ -3,6 +3,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import type { SessionUser, UserRole } from "@/lib/types";
+import { isDemoAuthenticationAllowed } from "@/lib/auth-policy";
 
 const COOKIE = "edition_session";
 const DEV_SECRET = "local-edition-development-secret-change-before-deployment";
@@ -50,8 +51,12 @@ export async function authenticateCredentials(email: string, password: string): 
     return { id: account.id, email: account.email, name: account.name, role: account.role };
   }
 
-  if (process.env.NODE_ENV === "production" && process.env.ENABLE_DEMO_AUTH !== "true") return null;
+  // Production demo identities are permitted only in the isolated Render Free
+  // portfolio profile. In that profile, credentials must be supplied privately
+  // by the deployment environment; no example password is a production fallback.
+  if (!isDemoAuthenticationAllowed()) return null;
   const production = process.env.NODE_ENV === "production";
+
   const accounts = [
     {
       email: process.env.DEMO_EDITOR_EMAIL || (production ? "" : "editor@edition.studio"),
@@ -68,7 +73,6 @@ export async function authenticateCredentials(email: string, password: string): 
       role: "AUTHOR" as const,
     },
   ].filter((item) => item.email.length > 0 && item.password.length > 0);
-  // Never expose the repository's local example passwords in a production deployment.
   const account = accounts.find((item) => item.email.toLowerCase() === email.toLowerCase() && item.password === password);
   return account ? { id: account.id, email: account.email, name: account.name, role: account.role } : null;
 }
