@@ -36,6 +36,28 @@ class InternalServiceAuthenticationFilterIntegrationTest {
     private static final byte[] SECRET = Base64.getDecoder().decode(
             "ZWRpdGlvbi1jaS1zZXJ2aWNlLXNlY3JldC1rZXktMzItYnl0ZXM=");
 
+private static final String VALID_REVISION_REQUEST = """
+            {
+              "expectedAggregateVersion": 1,
+              "idempotencyKey": "filter-test-idempotency",
+              "content": {
+                "slug": "filter-test-story",
+                "title": "A valid integration test headline",
+                "dek": "A sufficiently long deck for this article test.",
+                "category": "Culture",
+                "tags": [],
+                "body": "A valid editorial body for the request binding test.",
+                "heroImage": "https://images.example.test/hero.jpg",
+                "heroAlt": "A descriptive editorial photograph",
+                "imageCredit": "Photographer / agency",
+                "galleryImages": [],
+                "seoMetadata": {},
+                "readMinutes": 4,
+                "featured": false
+              }
+            }
+            """;
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -46,7 +68,7 @@ class InternalServiceAuthenticationFilterIntegrationTest {
     void rejectsInternalRequestsWithoutABearerToken() throws Exception {
         mockMvc.perform(post("/internal/v1/publications/missing/articles/missing/revisions")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+                        .content(VALID_REVISION_REQUEST))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
     }
