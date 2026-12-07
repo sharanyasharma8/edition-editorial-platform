@@ -55,7 +55,11 @@ The new Java module currently publishes only operational endpoints. Its OpenAPI 
 | GET | `/actuator/health/liveness` | Liveness probe | Spring Boot Actuator |
 | GET | `/actuator/health/readiness` | Configured dependency readiness | Spring Boot Actuator |
 
-No Java article, publication, identity, workflow, revision or media command is available yet. The Next.js/Prisma API remains the only active editorial write path during the migration. Do not configure both systems to write the same records.
+The Java module now contains an internal ArticleRevisionCommandService, a pure editorial workflow policy and a daylight-saving-safe publication time resolver. These are not HTTP routes and cannot be called by the Next.js BFF yet. The active Next.js/Prisma API remains the only application write path.
 
-The current legacy REST errors primarily return human-readable messages; they are not yet a complete stable machine-readable error-code contract. Stable error codes, generated TypeScript client types, short-lived service authentication and publication-scoped Java authorization are mandatory before the BFF is switched to Java.
+Java internal workflow decisions use a stable WorkflowErrorCode enum, including membership, ownership, revision, concurrency, idempotency, timezone and content errors. No Java REST error envelope or generated TypeScript client is exposed yet. The legacy REST handlers still use the existing human-readable error contract.
+
+Before any BFF route is delegated to Java, the repository still needs short-lived Next-to-Java service authentication with issuer, audience, expiry and replay checks; a verified principal adapter deriving permissions from stored memberships; REST command endpoints with stable error envelopes and OpenAPI; generated or contract-validated TypeScript client types; and end-to-end tests preserving cookie, logout/revocation, CSRF, origin and rate-limit guarantees. Browser-supplied user IDs, roles and publication permissions must never be trusted.
+
+Do not configure both systems to write the same records.
 
