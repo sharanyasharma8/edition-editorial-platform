@@ -80,14 +80,14 @@ private static final String VALID_REVISION_REQUEST = """
         mockMvc.perform(post("/internal/v1/publications/missing/articles/missing/revisions")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+                        .content(VALID_REVISION_REQUEST))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("ARTICLE_NOT_FOUND"));
 
         mockMvc.perform(post("/internal/v1/publications/missing/articles/missing/revisions")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+                        .content(VALID_REVISION_REQUEST))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("REPLAYED_SERVICE_TOKEN"));
     }
