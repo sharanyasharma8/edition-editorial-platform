@@ -1,7 +1,7 @@
 # EDITION architecture
 
 **Architecture target:** one shared editorial platform with distinct publication identities.
-**Current release state:** Next.js/Prisma remains the active application and sole production writer. Java/Spring Boot contains Flyway V1–V7, workflow/timezone/content policies, a PostgreSQL transactional draft-revision command, a private signed-BFF revision endpoint and a server-only Next.js client. The endpoint/client are not wired into the existing CMS routes or editor UI, and Java is not deployed as an editorial owner.
+**Current release state:** Next.js/Prisma remains the active application writer and reader. The Java/Spring Boot service and Flyway V1–V9 implementation are merged into `main`: create-draft, revision-save and workflow command endpoints; public immutable published-revision readers; opt-in scheduler/outbox workers; opt-in database-session revocation; and server-only Next.js BFF clients/adapters. The command clients are not wired into the live CMS routes, the Java reader flag remains off, and Java is not deployed as the active editorial owner.
 
 ## Product boundary
 
@@ -33,7 +33,7 @@ flowchart TB
   Java --> PG
 ```
 
-This is a transition topology, not the final ownership model. Prisma remains the only active application writer. Java exposes health/info/Actuator endpoints and one private BFF-authenticated draft-revision command. The Next.js server-only BFF client derives its subject from the existing session, but existing editor routes do not call it. Flyway is disabled by default, and no editor command is dual-written.
+This is a transition topology, not the final ownership model. Prisma remains the only active application writer and reader. Java now exposes private BFF-authenticated create, revision-save and workflow commands plus public immutable published-revision reader endpoints. The Next.js command and reader adapters derive identity or query scope server-side, but the live CMS routes do not call the command adapters and the public reader flag remains disabled. The opt-in Java workers are disabled by default. No editor command is dual-written.
 
 ## Target runtime topology
 
@@ -74,9 +74,9 @@ The target uses a Java modular monolith, not a set of independently deployed bus
 ## Controlled persistence migration
 
 1. **Preserve the existing app.** The current Prisma schema and migrations remain active while Java bootstrap is read-only.
-2. **Adopt the legacy schema.** Flyway V1 creates the effective six-table Prisma schema on an empty database. A populated Prisma database must be explicitly baselined at version 1 only after backup and schema preflight; V2–V7 are then applied as reviewed additive migrations.
-3. **Expand schema.** V2–V7 add organization/publication membership, explicit author assignments, immutable complete revisions and pointers, workflow/read-projection separation, optimistic concurrency, idempotency keys, timezone-aware scheduling, audit, durable job leases, transactional outbox and one-time service-request nonce storage. Clean-install and synthetic populated-fixture paths are CI-tested; no real database has been baselined.
-4. **Implement Java parity.** Build API contracts, authorization and transaction rules against the legacy identifiers and content shape. Keep a single active writer; compare behavior with read-only tests rather than shadow writes.
+2. **Adopt the legacy schema.** Flyway V1 creates the effective legacy Prisma schema on an empty database. A populated Prisma database must be explicitly baselined only after backup and schema preflight; V2–V9 are then applied as reviewed additive migrations.
+3. **Expand schema.** V2–V9 add organization/publication membership, explicit author assignments, immutable revisions and frozen byline snapshots, workflow/read-projection separation, optimistic concurrency, idempotency keys, timezone-aware scheduling, audit, durable job leases, transactional outbox, service-token nonces and publication cache epochs. Clean-install and synthetic populated-fixture paths are CI-tested; no real database has been baselined.
+4. **Complete Java parity and validate the boundary.** The core create/revision/review/publish/schedule/archive commands and immutable public reader exist and are CI-tested. Media/object lifecycle, contributor administration, taxonomy/publication settings, full CMS-route integration and real-data parity remain outstanding. Keep one active writer; compare behavior with read-only tests rather than shadow writes.
 5. **Cut over once.** Route all editorial commands and scheduled processing through Java; disable Prisma writes and Prisma migrations in the same controlled release.
 6. **Retire legacy persistence.** Remove Prisma persistence only after migration reconciliation, security, failure recovery and end-to-end parity are independently verified.
 
@@ -91,7 +91,7 @@ See [ADR 0004](./decisions/0004-java-editorial-domain-ownership.md), [ADR 0005](
 - Sitemap, robots policy, image alt text, image credit, gallery credits and content-rights guidance.
 - Optional Python assistant with human review and no publish endpoint.
 
-These remain existing Next.js product behaviors; this migration branch has not replaced their persistence or routes. The legacy `ArticleVersion` history is partial (headline, deck and body only). The new Java `ArticleRevision` model captures publication-relevant metadata, but the Next.js studio and reader APIs do not yet consume it.
+These remain existing Next.js product behaviors; the merged Java foundation has not replaced their persistence or routes. Current Studio create/edit/publish, contributor, taxonomy and media routes remain on Prisma. The legacy `ArticleVersion` history is partial (headline, deck and body only). The new Java `ArticleRevision` model captures publication-relevant metadata, but the Next.js studio and reader APIs do not yet consume it.
 
 ## Rendering and content delivery
 
