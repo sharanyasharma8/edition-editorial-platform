@@ -42,7 +42,7 @@ This decision does not authorize dual writes. There must be one active writer fo
 
 The transition is:
 
-1. **Bootstrap (current):** Prisma remains the active application writer and reader. The staged Java branch contains Flyway V1–V9, create-draft/revision/workflow commands, private BFF endpoints and server-only clients, public immutable reader endpoints, opt-in PostgreSQL scheduler/outbox workers and opt-in database session revocation. The existing CMS write routes remain on Prisma; the Java reader flag remains disabled. Java is not yet the active product writer or deployed reader.
+1. **Bootstrap (current):** Prisma remains the active application writer and reader. The merged Java service contains Flyway V1–V9, create-draft/revision/workflow commands, private BFF endpoints and server-only clients, public immutable reader endpoints, opt-in PostgreSQL scheduler/outbox workers and opt-in database session revocation. The existing CMS write routes remain on Prisma; the Java reader flag remains disabled. Java is not yet the active product writer or deployed reader.
 2. **Schema adoption:** establish Flyway history without changing live records; reconcile the current schema and data.
 3. **Domain parity:** implement and test the complete Java command model, publication-scoped authorization, revision snapshots and API contracts. Use read-only comparisons against existing behavior; do not shadow-write.
 4. **Cutover:** route all CMS commands and scheduled work through Java in one controlled release. Disable the corresponding Prisma write paths and stop Prisma migration deployment in the same release.
@@ -60,7 +60,7 @@ No phase may route some article writes to Java and other article writes to Prism
 
 ## Current implementation status
 
-Implemented in the merged foundation plus PR #5 branch (the latest Java/PostgreSQL CI run is verified):
+Implemented in merged main through PR #5 (the final Java/PostgreSQL CI run is verified):
 - separate Java 21 / Spring Boot 4.2 service with operational liveness/info and Actuator probes;
 - Flyway V1–V9, preserving legacy TEXT identifiers, plus clean PostgreSQL and populated synthetic legacy upgrade tests;
 - Prisma reconciliation tooling using a Repeatable Read snapshot (not yet run against real production data);
@@ -85,14 +85,13 @@ Still outstanding before Java can become authoritative:
 - reconciliation and backup/restore/rollback rehearsal against a real populated Prisma database;
 - deployed Java runtime, load/security/privacy/accessibility review, and one controlled single-writer cutover followed by Prisma writer/migration retirement.
 
-The latest Java/PostgreSQL CI run 47850550360 passed 83 tests with zero failures, errors or skips. The latest full web run 47850550136 passed all executed jobs, including Next production build, Storybook, Compose, AI contract/evaluation, Render Blueprint, PostgreSQL browser E2E 9/9 and 12 Lighthouse samples; PR-only live Render smoke was skipped. These checks establish disposable PostgreSQL fixtures and CI behavior only. They do not establish production data migration, Java deployment, security certification or reader/writer cutover.
+The final merged PR #5 Java/PostgreSQL run 47852186761 passed 83 tests with zero failures, errors or skips. The final full web run 47852186850 passed all applicable jobs, including Next production build, Storybook, Compose, AI contract/evaluation, Render Blueprint, PostgreSQL browser E2E 9/9 and 12 Lighthouse samples; PR-only live Render smoke was skipped. These checks establish disposable PostgreSQL fixtures and CI behavior only. They do not establish production data migration, Java deployment, security certification or reader/writer cutover.
 
 
 ## PR #5 implementation update — 7 December 2026
 
 The workflow branch extends the bootstrap with database-backed editorial
-workflow commands and opt-in background workers. The full current CI result
-must be read from PR #5 before treating any of these additions as verified.
+workflow commands and opt-in background workers. The final merged-main CI result is recorded above; the implementation is merged, but it remains staged and not deployed as the active writer/reader.
 The workers default to disabled and the active Next.js/Prisma paths remain
 unchanged. The session revocation path is also opt-in and requires the
 Flyway-created `UserSession` table. These additions do not authorize a partial
