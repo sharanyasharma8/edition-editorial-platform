@@ -8,13 +8,13 @@
 
 ## Current release status
 
-PR #5 is **merged into main**. The merged changes add transactional Java create-draft, revision-save and editorial workflow commands; Flyway V1–V9; the public immutable revision reader; gated Next.js reader adapters; opt-in database session revocation; and opt-in scheduler/outbox workers. The PR did not switch the live CMS routes, active reader, or Render Free demo to Java. Next.js/Prisma remains the active application writer and reader. No dual writes were introduced.
+PR #5 is **merged into main**. The merged changes add transactional Java create-draft, revision-save and editorial workflow commands; Flyway V1–V10; the public immutable revision reader; gated Next.js reader adapters; opt-in database session revocation; and opt-in scheduler/outbox workers. The PR did not switch the live CMS routes, active reader, or Render Free demo to Java. Next.js/Prisma remains the active application writer and reader. No dual writes were introduced.
 
 The AI governance and external-processing consent work from PR #1, CI fixes from PR #2, Render Free deployment from PR #3, and the Java foundation from PR #4 are also merged. GitHub reports **no open pull requests** for this repository at this snapshot.
 
 ### Latest main-branch verification
 
-[Main-branch CI run 47859601859](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47859601859) completed with **8/8 jobs successful** on main commit `efdaa5ee517f0c3dac6f56fcca5a6277602b6f67`. It passed web TypeScript, ESLint, unit tests and production build; Storybook; Docker Compose readiness, seeded editor authentication and published-only GraphQL; AI contract/evaluation; Render Blueprint validation; live Render health and public-route smoke; PostgreSQL browser E2E (**9/9**); and Lighthouse lab measurements. This is the latest main-branch verification after the release documentation and environment-default updates.
+[Main-branch CI run 47863530179](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179) completed with **8/8 jobs successful** on main commit `6fcdddf090e2d8df90b0675231b7cdb8e74f70a7`. It passed web TypeScript, ESLint, unit tests and production build; Storybook; Docker Compose readiness, seeded editor authentication and published-only GraphQL; AI contract/evaluation; Render Blueprint validation; live Render health and public-route smoke; PostgreSQL browser E2E (**9/9**); and Lighthouse lab measurements. This is the latest main-branch verification after the release documentation and environment-default updates.
 
 ### Final merged PR #5 verification
 
