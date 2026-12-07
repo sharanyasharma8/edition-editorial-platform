@@ -85,21 +85,36 @@ async function listAllJavaPublishedArticles(
     ? Math.min(options.limit, 100_000)
     : 100_000;
   const pageSize = 200;
-  const articles: Article[] = [];
 
-  for (let offset = 0; offset < requestedTotal; offset += pageSize) {
-    const requestLimit = Math.min(pageSize, requestedTotal - offset);
-    const page = await listPublishedArticlesFromJava(publication, {
-      category: options.category,
-      tag: options.tag,
-      query: options.query,
-      limit: requestLimit,
-      offset,
-    });
-    articles.push(...page.items.map(mapJavaPublishedArticle));
-    if (page.items.length < requestLimit) break;
+  // Every page carries the publication's outbox-backed cache epoch. If it
+  // changes during pagination, discard the mixed result and retry once.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const articles: Article[] = [];
+    let expectedEpoch: number | undefined;
+    let epochChanged = false;
+
+    for (let offset = 0; offset < requestedTotal; offset += pageSize) {
+      const requestLimit = Math.min(pageSize, requestedTotal - offset);
+      const page = await listPublishedArticlesFromJava(publication, {
+        category: options.category,
+        tag: options.tag,
+        query: options.query,
+        limit: requestLimit,
+        offset,
+      });
+      if (expectedEpoch === undefined) expectedEpoch = page.publicationEpoch;
+      else if (page.publicationEpoch !== expectedEpoch) {
+        epochChanged = true;
+        break;
+      }
+      articles.push(...page.items.map(mapJavaPublishedArticle));
+      if (page.items.length < requestLimit) break;
+    }
+
+    if (!epochChanged) return articles;
   }
-  return articles;
+
+  throw new Error("The publication changed during reader pagination. Retry the query.");
 }
 
 export async function listArticles(options: {
