@@ -1,7 +1,7 @@
 # EDITION architecture
 
 **Architecture target:** one shared editorial platform with distinct publication identities.
-**Current release state:** Next.js/Prisma remains the active application writer and reader. The Java/Spring Boot service and Flyway V1–V9 implementation are merged into `main`: create-draft, revision-save and workflow command endpoints; public immutable published-revision readers; opt-in scheduler/outbox workers; opt-in database-session revocation; and server-only Next.js BFF clients/adapters. The command clients are not wired into the live CMS routes, the Java reader flag remains off, and Java is not deployed as the active editorial owner.
+**Current release state:** Next.js/Prisma remains the active application writer and reader. The Java/Spring Boot service and Flyway V1–V10 implementation are merged into `main`: create-draft, revision-save and workflow command endpoints; public immutable published-revision readers; opt-in scheduler/outbox workers; opt-in database-session revocation; and server-only Next.js BFF clients/adapters. The command clients are not wired into the live CMS routes, the Java reader flag remains off, and Java is not deployed as the active editorial owner.
 
 ## Product boundary
 
