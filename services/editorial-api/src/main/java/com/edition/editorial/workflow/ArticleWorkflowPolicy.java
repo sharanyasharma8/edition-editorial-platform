@@ -1,7 +1,5 @@
 package com.edition.editorial.workflow;
 
-import java.time.DateTimeException;
-import java.time.ZoneId;
 import java.util.Objects;
 
 public final class ArticleWorkflowPolicy {
@@ -191,9 +189,7 @@ public final class ArticleWorkflowPolicy {
             throw violation(WorkflowErrorCode.INVALID_TIME_ZONE,
                     "A valid publication IANA timezone is required.");
         }
-        try {
-            ZoneId.of(context.publicationTimeZone());
-        } catch (DateTimeException exception) {
+        if (!new PublicationTimeResolver().isIanaTimeZone(context.publicationTimeZone())) {
             throw violation(WorkflowErrorCode.INVALID_TIME_ZONE,
                     "The publication timezone is not a recognized IANA timezone.");
         }
