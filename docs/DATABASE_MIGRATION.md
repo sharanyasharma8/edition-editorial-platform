@@ -98,7 +98,7 @@ The command-service PostgreSQL tests also exercise complete revision saves, publ
      baseline
    ```
 
-6. Confirm `flyway info` shows version 1 as the baseline and V2–V7 as pending. Then review the V2–V7 SQL and execute `flyway migrate` in the same controlled window. The private revision endpoint must remain unavailable to browser/public clients and the BFF helper must remain unwired; Prisma stays the only active writer during this step.
+6. Confirm `flyway info` shows version 1 as the baseline and V2–V9 as pending. Review the V2–V9 SQL and execute `flyway migrate` in the same controlled window. Keep the Java reader and worker flags disabled, keep the BFF command clients unwired from browser-facing CMS routes, and retain Prisma as the only active writer during schema adoption.
 7. Re-run the before/after reconciliation and compare reports:
 
    ```bash
@@ -106,14 +106,14 @@ The command-service PostgreSQL tests also exercise complete revision saves, publ
      --compare before.json --output after.json
    ```
 
-   Legacy entity row counts, hashes and relationship checks must reconcile. In addition, collect explicit V2–V7 counts for new revisions, approvals, memberships and migrated relationships. Review legacy-author memberships and old scheduled rows before enabling any Java command path.
+   Legacy entity row counts, hashes and relationship checks must reconcile. In addition, collect explicit V2–V9 counts for revisions, frozen author/byline snapshots, approvals, memberships, cache-epoch rows and migrated relationships. Review legacy-author memberships and old scheduled rows before enabling any Java command path.
 8. Retain database version, schema diff, row-count/hash reports, media exceptions, backup ID and operator sign-off with release evidence.
 
 A baseline against an unknown schema is a stop condition. Do not drop tables, replace identifiers or enable `baseline-on-migrate` to bypass investigation.
 
 ## Current implementation boundary
 
-Implemented and verified on the Edition 2.0 PR branch:
+Implemented and merged into `main` through PR #5, with PostgreSQL CI verification:
 - Flyway V1–V9 clean-install and populated synthetic legacy upgrade coverage;
 - legacy-compatible immutable revision snapshots, migration provenance and frozen author/byline snapshots;
 - V7 one-use service-token nonce storage and membership/assignment constraints;
