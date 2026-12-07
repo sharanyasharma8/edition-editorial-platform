@@ -77,6 +77,7 @@ public class ArticleRevisionCommandService {
 
         String requestHash = hashCanonicalRequest(command);
         Membership membership = loadMembership(actor.userId(), command);
+        lockPublicationForSlugUniqueness(command);
         ArticleRow article = loadArticleForUpdate(command);
         requireArticleEditPermission(
                 actor.userId(), membership.role(), command.articleId(), command.publicationId(), article.status());
@@ -181,6 +182,7 @@ public class ArticleRevisionCommandService {
                       AND pm."publicationId" = ?
                       AND pm."status" = 'ACTIVE'
                       AND om."status" = 'ACTIVE'
+                    FOR SHARE OF pm, om
                     """,
                     (rs, rowNum) -> new Membership(PublicationRole.valueOf(rs.getString("role"))),
                     userId,
@@ -189,6 +191,20 @@ public class ArticleRevisionCommandService {
         } catch (EmptyResultDataAccessException exception) {
             throw violation(WorkflowErrorCode.MEMBERSHIP_REQUIRED,
                     "An active organization and publication membership is required.");
+        }
+    }
+
+    private void lockPublicationForSlugUniqueness(SaveArticleRevisionCommand command) {
+        Integer locked = jdbc.queryForObject("""
+                SELECT 1
+                FROM "Publication"
+                WHERE "id" = ?
+                  AND "organizationId" = ?
+                FOR UPDATE
+                """, Integer.class, command.publicationId(), command.organizationId());
+        if (locked == null) {
+            throw violation(WorkflowErrorCode.ARTICLE_NOT_FOUND,
+                    "The requested publication does not exist in this organization.");
         }
     }
 
@@ -244,16 +260,17 @@ public class ArticleRevisionCommandService {
                     "Authors cannot change a published or scheduled story.");
         }
 
-        Integer assignments = jdbc.queryForObject("""
-                SELECT COUNT(*)
+        List<String> assignments = jdbc.query("""
+                SELECT "id"
                 FROM "ArticleContributorAssignment"
                 WHERE "articleId" = ?
                   AND "publicationId" = ?
                   AND "userId" = ?
                   AND "role" IN ('PRIMARY_AUTHOR', 'CONTRIBUTOR')
-                """, Integer.class, articleId, publicationId, userId);
+                FOR SHARE
+                """, (rs, rowNum) -> rs.getString("id"), articleId, publicationId, userId);
 
-        if (assignments == null || assignments == 0) {
+        if (assignments.isEmpty()) {
             throw violation(WorkflowErrorCode.OWNERSHIP_REQUIRED,
                     "An author must have an explicit assignment to this publication's story.");
         }
@@ -262,15 +279,25 @@ public class ArticleRevisionCommandService {
     private void ensureSlugAvailable(SaveArticleRevisionCommand command) {
         Integer duplicates = jdbc.queryForObject("""
                 SELECT COUNT(*)
-                FROM "Article"
-                WHERE "publicationId" = ?
-                  AND "slug" = ?
-                  AND "id" <> ?
+                FROM "Article" a
+                WHERE a."publicationId" = ?
+                  AND a."id" <> ?
+                  AND (
+                    a."slug" = ?
+                    OR EXISTS (
+                        SELECT 1
+                        FROM "ArticleRevision" r
+                        WHERE r."articleId" = a."id"
+                          AND r."id" IN (a."currentRevisionId", a."publishedRevisionId")
+                          AND r."slug" = ?
+                    )
+                  )
                 """,
                 Integer.class,
                 command.publicationId(),
+                command.articleId(),
                 command.content().slug(),
-                command.articleId());
+                command.content().slug());
         if (duplicates != null && duplicates > 0) {
             throw violation(WorkflowErrorCode.INVALID_CONTENT,
                     "Another story in this publication already uses that slug.");
