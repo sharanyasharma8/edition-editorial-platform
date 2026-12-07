@@ -55,7 +55,7 @@ mvn -B -ntp -f services/editorial-api/pom.xml -Dedition.postgres.integration=tru
 
 The Java service exposes private BFF-authenticated create-draft, revision-save and editorial-workflow commands, plus public immutable reader endpoints. The server-only Next.js clients derive the actor from the current session and Java rechecks membership/assignment in PostgreSQL. Existing browser-facing CMS routes do not call those clients; Prisma remains the sole active application writer and reader in the deployed demo. Do not enable Flyway on a populated application database without following the migration guide.
 
-The PostgreSQL scheduler and outbox/cache-epoch workers are implemented and tested but disabled by default. In a durable Java deployment they are enabled only with `EDITION_WORKERS_ENABLED=true` after V1–V9 adoption, persistent database readiness, monitored lease/backlog behavior and a tested recovery procedure. Keep the flag false in the Render Free demo.
+The PostgreSQL scheduler and outbox/cache-epoch workers are implemented and tested but disabled by default. In a durable Java deployment they are enabled only with `EDITION_WORKERS_ENABLED=true` after V1–V10 adoption, persistent database readiness, monitored lease/backlog behavior and a tested recovery procedure. Keep the flag false in the Render Free demo.
 
 ## Readiness and liveness
 
