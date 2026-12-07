@@ -7,6 +7,8 @@ import { getSession } from "@/lib/auth";
 
 export type JavaSaveRevisionRequest = components["schemas"]["SaveRevisionRequest"];
 export type JavaRevisionSaveResult = components["schemas"]["RevisionSaveResult"];
+export type JavaCreateArticleCommand = components["schemas"]["CreateArticleCommand"];
+export type JavaCreateArticleResult = components["schemas"]["CreateArticleResult"];
 export type JavaEditorialWorkflowCommand = components["schemas"]["EditorialWorkflowCommand"];
 export type JavaWorkflowCommandResult = components["schemas"]["WorkflowCommandResult"];
 export type JavaEditorialApiErrorBody = components["schemas"]["ApiError"];
@@ -284,4 +286,77 @@ export async function executeEditorialWorkflowInJava(
   }
 
   return payload as JavaWorkflowCommandResult;
+}
+
+/**
+ * Calls the private Java create-draft command. Any browser-facing route must
+ * perform its same-origin and rate-limit checks before calling this helper.
+ * The user identity is derived from getSession(), never from request fields.
+ */
+export async function createDraftArticleInJava(
+  publicationId: string,
+  request: JavaCreateArticleCommand,
+): Promise<JavaCreateArticleResult> {
+  if (!publicationId.trim()) {
+    throw new JavaEditorialApiError("INVALID_REQUEST", 400, "Publication ID is required.");
+  }
+  const configuredBaseUrl = process.env.EDITION_EDITORIAL_API_URL;
+  if (!configuredBaseUrl) {
+    throw new JavaEditorialApiError("EDITORIAL_API_UNAVAILABLE", 503, "The Java editorial API URL is not configured.");
+  }
+
+  let baseUrl: URL;
+  try {
+    baseUrl = new URL(configuredBaseUrl);
+  } catch {
+    throw new JavaEditorialApiError("EDITORIAL_API_CONFIGURATION_INVALID", 503, "The Java editorial API URL is invalid.");
+  }
+  if (baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash) {
+    throw new JavaEditorialApiError("EDITORIAL_API_CONFIGURATION_INVALID", 503, "The Java editorial API URL must not contain credentials, query parameters or fragments.");
+  }
+  if (process.env.NODE_ENV === "production" && baseUrl.protocol !== "https:") {
+    throw new JavaEditorialApiError("EDITORIAL_API_CONFIGURATION_INVALID", 503, "The Java editorial API must use HTTPS in production.");
+  }
+  if (baseUrl.protocol !== "https:" && baseUrl.hostname !== "localhost" && baseUrl.hostname !== "127.0.0.1") {
+    throw new JavaEditorialApiError("EDITORIAL_API_CONFIGURATION_INVALID", 503, "HTTP is permitted only for local Java development.");
+  }
+
+  const token = await createBffServiceToken();
+  const endpoint = new URL(
+    "/internal/v1/publications/" + encodeURIComponent(publicationId) + "/articles",
+    baseUrl,
+  );
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+        Accept: "application/json, application/problem+json",
+      },
+      body: JSON.stringify(request),
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(5_000),
+    });
+  } catch {
+    throw new JavaEditorialApiError("EDITORIAL_API_UNAVAILABLE", 503, "The Java editorial service could not be reached.");
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new JavaEditorialApiError("EDITORIAL_API_INVALID_RESPONSE", 502, "The Java editorial service returned an invalid response.");
+  }
+  if (!response.ok) {
+    const error = payload as Partial<JavaEditorialApiErrorBody>;
+    throw new JavaEditorialApiError(
+      typeof error.code === "string" ? error.code : "EDITORIAL_API_ERROR",
+      response.status,
+      typeof error.message === "string" ? error.message : "The Java create-draft command failed.",
+    );
+  }
+  return payload as JavaCreateArticleResult;
 }
