@@ -168,6 +168,12 @@ class FlywayLegacyUpgradeTest {
                       AND "publicationId" IS NULL
                     """)).isEqualTo(1);
 
+            assertThat(queryLong(jdbc, schema, """
+                    SELECT COUNT(*) FROM "MediaAsset"
+                    WHERE "id" = 'clxlegacymediaasset01'
+                      AND "data" IS NULL
+                    """)).isEqualTo(1);
+
             assertThat(queryLong(jdbc, schema,
                     "SELECT COUNT(*) FROM \"TransactionalOutbox\"")).isZero();
             assertThat(queryLong(jdbc, schema,
@@ -184,8 +190,8 @@ class FlywayLegacyUpgradeTest {
 
             assertThat(queryLong(jdbc, schema, """
                     SELECT COUNT(*) FROM "flyway_schema_history"
-                    WHERE "success" = TRUE AND "version" IN ('1', '2', '3', '4', '5', '6', '7', '8', '9', '10')
-                    """ )).isEqualTo(10);
+                    WHERE "success" = TRUE AND "version" IN ('1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11')
+                    """ )).isEqualTo(11);
 
             assertThat(queryLong(jdbc, schema,
                     "SELECT COUNT(*) FROM \"RateLimitBucket\"")).isZero();
