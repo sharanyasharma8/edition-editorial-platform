@@ -199,41 +199,42 @@ PR #3 and PR #4 are merged into `main`. The latest main-branch CI includes a rea
 PR #4 is merged, but the merge is only the tested migration foundation. The current Next.js/Prisma application remains the active product and sole write authority. No Java production deployment, real-data baseline, or writer cutover has occurred.
 
 
-## PR #5 — Java workflow and durable worker implementation (7 December 2026)
+## PR #5 — Edition 2.0 domain parity and immutable reader (7 December 2026)
 
 Branch: `architecture/edition-2.0-workflow-parity`  
-PR: [#5 — transactional workflow command parity](https://github.com/sharanyasharma8/edition-editorial-platform/pull/5)
+PR: [#5 — transactional workflow command parity](https://github.com/sharanyasharma8/edition-editorial-platform/pull/5)  
+Status: draft; Java verification passed. Full web verification remains pending.
 
-The branch adds a database-backed Java create-draft command and workflow commands, private BFF endpoints
-and server-only Next.js client, Flyway V8 publication cache epochs, a leased
-scheduled-publication worker, an idempotent outbox cache-epoch consumer, and
-opt-in PostgreSQL-backed Next.js session issuance, re-login rotation, request
-validation and logout revocation. PostgreSQL tests cover authorization,
-approval, exact-revision publishing, schedule creation/cancellation, archive
-and restore, idempotency, concurrency, scheduler approval checks, worker leases,
-manual-review routing, migration V1–V8 and outbox receipts/cache epoch advancement.
-The session-revocation policy has unit coverage for its default-off and
-PostgreSQL-only gate; the app path is exercised by the current full web CI.
+### Implemented on the PR branch
 
-**Do not treat this section as a passed release report until the current PR's
-Java/PostgreSQL and full application workflows have completed successfully.**
-The workflow workers are disabled unless `EDITION_WORKERS_ENABLED=true`;
-they are not deployed or connected to current CMS routes in the Render Free
-demo. The current active product writer remains Next.js/Prisma.
+- Java create-draft, revision-save and database-backed review/workflow commands with publication-scoped authorization, exact-revision rules, optimistic versions, idempotency and transactional audit/outbox records.
+- Human approval required for immediate and scheduled publishing.
+- Opt-in leased scheduler and transactional outbox/cache-epoch worker with bounded retries and dead-letter handling.
+- Flyway V8 publication cache epochs (including rows for newly inserted publications) and V9 immutable author/byline snapshots.
+- Opt-in PostgreSQL session IDs, same-user re-login rotation, per-request expiry/revocation checks and logout revocation.
+- Public Java article list/detail endpoints joined through `Article.publishedRevisionId`, returning frozen byline details and the publication cache epoch.
+- Server-only Next.js Java command clients and a disabled-by-default Java reader adapter. When enabled, Java reader errors fail closed rather than falling back to Prisma.
+- Updated OpenAPI 3.1, TypeScript generation and deployment/migration documentation.
 
-### Latest verified workflow evidence
+### Latest Java evidence
 
-Java CI run [47842867227](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47842867227)
-passed the PostgreSQL-enabled Maven phase with **71 tests, zero failures,
-zero errors and zero skips**. This includes all 13 workflow-command tests,
-all 3 scheduler/outbox worker integration tests, the clean Flyway V1–V8 test
-and the populated synthetic legacy upgrade through V8. The H2 phase is a
-separate fast phase and skips the PostgreSQL-specific integration cases by
-design.
+Java CI run [47847987797](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47847987797) passed its H2/unit and PostgreSQL phases. The PostgreSQL phase reported **81 tests, zero failures, zero errors and zero skips**, including reader queries, draft creation, workflow transitions, scheduler/outbox processing, clean V1–V9 migration, the populated synthetic legacy upgrade and service-token replay checks.
 
-The subsequent web CI run [47842867286](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47842867286)
-passed Storybook, Render Blueprint validation and AI service checks, but its
-web-quality job failed TypeScript because `src/lib/auth.ts` still referenced
-the previous session-policy helper name. That reference has been corrected
-on the branch; the rerun on the latest head is required before this PR can be
-considered green. Compose smoke was still running when this note was prepared.
+These are disposable PostgreSQL fixtures. They do not demonstrate a migration of the actual populated Prisma database, a Java production deployment, a restore/rollback rehearsal or a writer/reader cutover.
+
+### Web CI and deployment state
+
+The latest web workflow was [47847987876](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47847987876). AI contract/evaluation and Render Blueprint validation passed; Compose was still running. Other web jobs were cancelled when a newer PR commit triggered a replacement run. This is not a complete green web verification.
+
+Keep PR #5 in draft until a fresh full web workflow passes TypeScript, ESLint, unit tests, production build, Storybook, Compose, Lighthouse and PostgreSQL browser E2E.
+
+### Remaining release gates
+
+1. Complete the latest full web workflow without cancellation.
+2. Keep current CMS write routes on Prisma until Java BFF commands have end-to-end parity for editor validation, media/contributor workflows, permissions, CSRF/origin checks and rate limits.
+3. Keep `EDITION_JAVA_READER_ENABLED=false` until Java is deployed, V1–V9 are adopted, and GraphQL/article/search/sitemap and cache-epoch behavior are verified on target data.
+4. Baseline and migrate a disposable copy of the actual populated Prisma database; compare row counts, checksums, relationships, revision/byline provenance and media references.
+5. Prove backup restore and migration recovery on that copy.
+6. Perform a single-writer cutover only after independent read/write parity review. Never dual-write.
+
+The active product reader and writer remain Next.js/Prisma. Render Free keeps workers, session revocation and the Java reader disabled. Real populated-database access, production deployment and restore evidence were not available here, so those gates remain open.
