@@ -238,9 +238,9 @@ See [Render's official Free instance documentation](https://render.com/docs/free
 
 ## Java editorial migration foundation
 
-The `services/editorial-api` directory contains the first Spring Boot 4.2 / Java 21 migration slice. At this stage it exposes operational liveness and service metadata only. It does not yet read or write editorial records, and it is not deployed as the active editorial API.
+The `services/editorial-api` directory contains a Java 21 / Spring Boot 4.2 modular-monolith foundation and Flyway V1–V6 schema migrations. It includes an internal editorial workflow policy, daylight-saving-safe publication-time resolver, strict article-content validator and a PostgreSQL-backed draft-revision command service. The command service saves complete immutable revisions with membership/assignment checks, optimistic concurrency, idempotency, and transactional audit/outbox records. It is not yet exposed as an HTTP command API and is not called by the Next.js BFF.
 
-The current application continues to use the existing Next.js/Prisma path as its sole editorial writer. Flyway is disabled by default. Its V1 migration is for a clean database; an existing populated Prisma database must be backed up, schema-checked, explicitly baselined and reconciled before any Java-owned migration is enabled.
+Next.js/Prisma remains the sole active application writer. Flyway is disabled by default. V1 creates a clean schema; an existing populated Prisma database must be backed up, schema-checked, explicitly baselined at version 1, and reconciled before V2–V6 are applied. CI has verified clean PostgreSQL installation and a synthetic populated legacy-schema upgrade; no real deployed database has been baselined or migrated.
 
 Build the Java module from the repository root:
 
@@ -248,7 +248,7 @@ Build the Java module from the repository root:
 mvn -B -ntp -f services/editorial-api/pom.xml verify
 ```
 
-The separate Java CI workflow also runs an opt-in PostgreSQL migration test against a disposable clean database. For the populated-database adoption procedure, SHA-256 reconciliation and rollback boundaries, see [the database migration guide](./docs/DATABASE_MIGRATION.md). Java editorial writes, tenant authorization, complete revisions, durable scheduling, outbox processing and production cutover remain planned work.
+The separate Java CI workflow runs H2-backed tests and PostgreSQL 16 integration tests for V1–V6 clean installation, synthetic populated-schema upgrade, revision persistence, authorization, idempotency and immutable-history constraints. The 7 December 2026 Java run passed 46 tests with no failures/errors, including ten PostgreSQL command scenarios and the V1–V6 migration tests. The production persistence guard is also verified by the current web CI: local JSON is allowed in development, the explicit Render demo profile, and read-only static build generation; normal production runtime requires PostgreSQL and fails closed. For migration, reconciliation and rollback procedures, see [the database migration guide](./docs/DATABASE_MIGRATION.md).
 
 ## Quality checks
 
