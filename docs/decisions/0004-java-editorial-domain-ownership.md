@@ -85,7 +85,7 @@ Still outstanding before Java can become authoritative:
 - reconciliation and backup/restore/rollback rehearsal against a real populated Prisma database;
 - deployed Java runtime, load/security/privacy/accessibility review, and one controlled single-writer cutover followed by Prisma writer/migration retirement.
 
-The latest Java/PostgreSQL CI run passed 81 tests with zero failures, errors or skips. The latest full web workflow has not yet completed; earlier full-web attempts were cancelled when replacement commits triggered new runs. A passed Java test suite establishes only disposable PostgreSQL fixtures. It does not establish production data migration, Java deployment, security certification or reader/writer cutover.
+The latest Java/PostgreSQL CI run 47850550360 passed 83 tests with zero failures, errors or skips. The latest full web run 47850550136 passed all executed jobs, including Next production build, Storybook, Compose, AI contract/evaluation, Render Blueprint, PostgreSQL browser E2E 9/9 and 12 Lighthouse samples; PR-only live Render smoke was skipped. These checks establish disposable PostgreSQL fixtures and CI behavior only. They do not establish production data migration, Java deployment, security certification or reader/writer cutover.
 
 
 ## PR #5 implementation update — 7 December 2026
