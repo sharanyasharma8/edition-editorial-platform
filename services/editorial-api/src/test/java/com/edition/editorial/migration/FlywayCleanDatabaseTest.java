@@ -123,7 +123,7 @@ class FlywayCleanDatabaseTest {
         assertThat(workflowStatusType).isEqualTo("USER-DEFINED");
 
         Integer seededRevisionCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM \"ArticleRevision\"", Integer.class);
+                "SELECT COUNT(*) FROM public.\"ArticleRevision\"", Integer.class);
         assertThat(seededRevisionCount).isZero();
     }
 }
