@@ -1,0 +1,61 @@
+services:
+  - type: web
+    name: edition-editorial-platform-neon
+    runtime: node
+    region: singapore
+    plan: free
+    buildCommand: >-
+      npm ci --include=dev --no-audit --no-fund &&
+      npm run build &&
+      mkdir -p .next/standalone/.next/static .next/standalone/public &&
+      cp -a .next/static/. .next/standalone/.next/static/ &&
+      cp -a public/. .next/standalone/public/
+    startCommand: >-
+      ./node_modules/.bin/prisma migrate deploy &&
+      ./node_modules/.bin/tsx prisma/seed.ts &&
+      node .next/standalone/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22.23.5"
+      - key: NODE_ENV
+        value: production
+      - key: HOSTNAME
+        value: "0.0.0.0"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: NEXT_PUBLIC_SITE_URL
+        fromService:
+          type: web
+          name: edition-editorial-platform-neon
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: RENDER_FREE_DEMO
+        value: "false"
+      - key: ENABLE_DEMO_AUTH
+        value: "false"
+      - key: EDITION_USE_DB
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: DEMO_EDITOR_EMAIL
+        value: editor@edition.studio
+      - key: DEMO_EDITOR_PASSWORD
+        sync: false
+      - key: DEMO_AUTHOR_EMAIL
+        value: author@edition.studio
+      - key: DEMO_AUTHOR_PASSWORD
+        sync: false
+      - key: AI_PROVIDER
+        value: demo
+      - key: AI_EXTERNAL_PROCESSING_ENABLED
+        value: "false"
+      - key: EDITION_JAVA_READER_ENABLED
+        value: "false"
+      - key: EDITION_WORKERS_ENABLED
+        value: "false"
+      - key: EDITION_SESSION_REVOCATION_ENABLED
+        value: "false"
