@@ -184,13 +184,15 @@ class EditorialBackgroundWorkersIntegrationTest {
                     "id", "articleId", "revisionNumber", "slug", "title", "dek", "category",
                     "tags", "body", "heroImage", "heroAlt", "imageCredit", "galleryImages",
                     "readMinutes", "featured", "seoMetadata", "contentFormatVersion",
-                    "contentHash", "authorId", "createdByUserId", "createdByLabel"
+                    "contentHash", "authorId", "authorName", "authorSlug", "authorRole",
+                    "authorBio", "authorAvatar", "createdByUserId", "createdByLabel"
                 ) VALUES (
                     ?, ?, 1, ?, 'Scheduled editorial headline', 'Scheduled deck', 'Culture',
                     ARRAY['Culture'], 'The immutable approved content.',
                     'https://images.example.test/scheduled.jpg',
                     'A clear scheduled hero image', 'Photographer / EDITION', '[]'::jsonb,
-                    5, false, '{}'::jsonb, 1, ?, ?, ?, 'Scheduler fixture'
+                    5, false, '{}'::jsonb, 1, ?, ?, 'Scheduled Author', ?, 'Contributor',
+                    'Bio', '', ?, 'Scheduler fixture'
                 )
                 """,
                 revisionId,
@@ -198,6 +200,7 @@ class EditorialBackgroundWorkersIntegrationTest {
                 "story-" + suffix,
                 "d".repeat(64),
                 authorId,
+                "author-" + suffix,
                 userId);
 
         if (withHumanApproval) {
