@@ -42,3 +42,20 @@ query HomeFeed($brand: String!, $limit: Int!) {
 ## Error contract
 
 Validation errors use HTTP 400 with a stable `error` message and, where relevant, Zod field details. Missing authentication returns 401; insufficient permission or invalid origin returns 403; rate limiting returns 429 with `Retry-After`; unavailable dependencies return 503. Clients should treat error text as user-facing guidance, not as a machine-readable code.
+
+
+## Java editorial API migration boundary
+
+The new Java module currently publishes only operational endpoints. Its OpenAPI 3.1 contract is maintained at `services/editorial-api/src/main/resources/openapi/editorial-api-v1.yaml`.
+
+| Method | Path | Purpose | Current authority |
+|---|---|---|---|
+| GET | `/v1/health` | Java process liveness | Spring Boot bootstrap |
+| GET | `/v1/info` | Non-sensitive service metadata | Spring Boot bootstrap |
+| GET | `/actuator/health/liveness` | Liveness probe | Spring Boot Actuator |
+| GET | `/actuator/health/readiness` | Configured dependency readiness | Spring Boot Actuator |
+
+No Java article, publication, identity, workflow, revision or media command is available yet. The Next.js/Prisma API remains the only active editorial write path during the migration. Do not configure both systems to write the same records.
+
+The current legacy REST errors primarily return human-readable messages; they are not yet a complete stable machine-readable error-code contract. Stable error codes, generated TypeScript client types, short-lived service authentication and publication-scoped Java authorization are mandatory before the BFF is switched to Java.
+
