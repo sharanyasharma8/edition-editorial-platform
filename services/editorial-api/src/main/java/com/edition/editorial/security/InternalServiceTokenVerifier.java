@@ -2,9 +2,11 @@ package com.edition.editorial.security;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.math.BigDecimal;
 import java.util.Map;
 
 import javax.crypto.Mac;
@@ -93,6 +95,7 @@ public class InternalServiceTokenVerifier {
                     || !AUDIENCE.equals(audience)
                     || !REQUIRED_SCOPE.equals(scope)
                     || subject.isBlank()
+                    || subject.length() > 200
                     || tokenId.isBlank()
                     || tokenId.length() > 128) {
                 throw invalid();
@@ -114,10 +117,7 @@ public class InternalServiceTokenVerifier {
             }
 
             return new VerifiedServiceToken(subject, tokenId, expiry);
-        } catch (JacksonException | IllegalArgumentException exception) {
-            if (exception instanceof ServiceTokenException serviceException) {
-                throw serviceException;
-            }
+        } catch (JacksonException | IllegalArgumentException | DateTimeException exception) {
             throw invalid();
         }
     }
@@ -141,7 +141,11 @@ public class InternalServiceTokenVerifier {
     private long numericClaim(Map<?, ?> claims, String name) {
         Object value = claims.get(name);
         if (!(value instanceof Number number)) throw invalid();
-        return number.longValue();
+        try {
+            return new BigDecimal(number.toString()).longValueExact();
+        } catch (ArithmeticException | NumberFormatException exception) {
+            throw invalid();
+        }
     }
 
     private ServiceTokenException invalid() {
