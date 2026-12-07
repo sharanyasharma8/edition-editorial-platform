@@ -33,6 +33,14 @@ public class PublishedArticleQueryService {
         this.objectMapper = objectMapper;
     }
 
+    public boolean publicationExists(String publicationSlug) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM \"Publication\" WHERE \"slug\" = ?",
+                Integer.class,
+                publicationSlug);
+        return count != null && count > 0;
+    }
+
     @Transactional(readOnly = true)
     public PublishedArticlePage list(
             String publicationSlug,
@@ -42,7 +50,8 @@ public class PublishedArticleQueryService {
             Integer requestedLimit) {
         int limit = normalizeLimit(requestedLimit);
         String normalizedQuery = normalizeQuery(query);
-        List<PublishedArticle> articles = jdbc.query("""
+
+        StringBuilder sql = new StringBuilder("""
                 SELECT a."id", r."slug", p."slug" AS "brand",
                        r."title", r."dek", r."category", r."tags",
                        r."galleryImages"::text AS "galleryImages",
@@ -59,27 +68,37 @@ public class PublishedArticleQueryService {
                 WHERE p."slug" = ?
                   AND a."status" = 'PUBLISHED'
                   AND a."publishedRevisionId" IS NOT NULL
-                  AND (? IS NULL OR lower(r."category") = lower(?))
-                  AND (? IS NULL OR ? = ANY(r."tags"))
-                  AND (
-                    ? IS NULL OR
-                    POSITION(lower(?) IN lower(concat_ws(
-                        ' ', r."title", r."dek", r."body", array_to_string(r."tags", ' ')
-                    ))) > 0
-                  )
+                """);
+        List<Object> parameters = new ArrayList<>();
+        parameters.add(publicationSlug);
+        if (category != null && !category.isBlank()) {
+            sql.append(" AND lower(r.\"category\") = lower(?)");
+            parameters.add(category.trim());
+        }
+        if (tag != null && !tag.isBlank()) {
+            sql.append(" AND ? = ANY(r.\"tags\")");
+            parameters.add(tag.trim());
+        }
+        if (normalizedQuery != null) {
+            sql.append("""
+                     AND POSITION(lower(?) IN lower(concat_ws(
+                         ' ', r."title", r."dek", r."body", array_to_string(r."tags", ' ')
+                     ))) > 0
+                    """);
+            parameters.add(normalizedQuery);
+        }
+        sql.append("""
                 ORDER BY r."featured" DESC, a."publishedAt" DESC, a."id" ASC
                 LIMIT ?
-                """,
-                articleRowMapper(),
-                publicationSlug,
-                category, category,
-                tag, tag,
-                normalizedQuery, normalizedQuery,
-                limit);
+                """);
+        parameters.add(limit);
 
+        List<PublishedArticle> articles = jdbc.query(
+                sql.toString(),
+                articleRowMapper(),
+                parameters.toArray());
         return new PublishedArticlePage(articles, loadPublicationEpoch(publicationSlug));
     }
-
     @Transactional(readOnly = true)
     public PublishedArticle findBySlug(String publicationSlug, String articleSlug) {
         try {
