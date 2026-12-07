@@ -63,6 +63,20 @@ The server-only Next.js helper is `src/lib/java-editorial-client.ts`. It calls `
 The helper is not yet called by the existing CMS routes or editor UI. Next.js/Prisma remains the sole active writer and the existing GraphQL/read/search paths remain on Prisma. Do not enable both writers.
 
 
+### Private create-draft command
+
+| Method | Path | Authentication | Purpose |
+|---|---|---|---|
+| POST | `/internal/v1/publications/:publicationId/articles` | Single-use signed BFF HS256 token | Create a new unpublished draft and its first immutable revision |
+
+The create command requires an active organization/publication membership and
+a client-generated idempotency key. It creates the article, initial immutable
+revision, an explicit primary-author assignment for author-created stories,
+audit event and outbox event in one PostgreSQL transaction. It always creates
+a DRAFT; the new article cannot become public until the separate review and
+human-approval workflow succeeds. The server-only helper
+`createDraftArticleInJava` exists but is not wired into current CMS routes.
+
 ### Private editorial workflow command
 
 | Method | Path | Authentication | Purpose |
