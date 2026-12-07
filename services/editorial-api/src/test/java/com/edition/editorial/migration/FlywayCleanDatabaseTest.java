@@ -43,10 +43,10 @@ class FlywayCleanDatabaseTest {
         Integer successfulMigrations = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                 FROM public.flyway_schema_history
-                WHERE success = TRUE AND version IN ('1', '2', '3', '4')
+                WHERE success = TRUE AND version IN ('1', '2', '3', '4', '5')
                 """, Integer.class);
 
-        assertThat(successfulMigrations).isEqualTo(4);
+        assertThat(successfulMigrations).isEqualTo(5);
 
         Integer fullRevisionColumns = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
@@ -100,6 +100,16 @@ class FlywayCleanDatabaseTest {
                 """, String.class);
 
         assertThat(publicationTimeZoneType).isEqualTo("character varying");
+
+        String workflowStatusType = jdbcTemplate.queryForObject("""
+                SELECT data_type
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'Article'
+                  AND column_name = 'workflowStatus'
+                """, String.class);
+
+        assertThat(workflowStatusType).isEqualTo("USER-DEFINED");
 
         Integer seededRevisionCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM \"ArticleRevision\"", Integer.class);
