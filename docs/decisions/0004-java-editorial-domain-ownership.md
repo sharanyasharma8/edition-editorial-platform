@@ -42,7 +42,7 @@ This decision does not authorize dual writes. There must be one active writer fo
 
 The transition is:
 
-1. **Bootstrap (current):** Prisma remains the active application writer and reader. Java contains Flyway V1–V8, pure workflow/timezone/content policies, a PostgreSQL draft-revision command, database-backed review/publish/schedule/archive workflow commands, an internal BFF endpoint, and opt-in PostgreSQL scheduler/outbox workers. The server-only Next.js helper and workflow endpoint are not wired into current CMS routes; Java is not the active product writer or reader.
+1. **Bootstrap (current):** Prisma remains the active application writer and reader. Java contains Flyway V1–V8, pure workflow/timezone/content policies, a PostgreSQL draft-revision command, database-backed draft creation and review/publish/schedule/archive workflow commands, internal BFF endpoints and server-only clients, and opt-in PostgreSQL scheduler/outbox workers. The server-only Next.js helper and workflow endpoint are not wired into current CMS routes; Java is not the active product writer or reader.
 2. **Schema adoption:** establish Flyway history without changing live records; reconcile the current schema and data.
 3. **Domain parity:** implement and test the complete Java command model, publication-scoped authorization, revision snapshots and API contracts. Use read-only comparisons against existing behavior; do not shadow-write.
 4. **Cutover:** route all CMS commands and scheduled work through Java in one controlled release. Disable the corresponding Prisma write paths and stop Prisma migration deployment in the same release.
@@ -76,7 +76,7 @@ Implemented in the foundation branch and CI-verified:
 Still outstanding before Java can become authoritative:
 - wiring the Java draft-save and workflow BFF clients into existing browser-facing CMS routes while preserving current CSRF/origin, rate-limit, session and user-facing validation behavior;
 - automatic browser session rotation/refresh and a verified server-side revocation rollout on an actual Flyway-adopted database;
-- Java create-story and remaining domain command parity, including contributor/media lifecycle and publication timezone administration;
+- remaining domain command parity for contributor/media lifecycle, publication timezone administration and any workflow operations not covered by the current create/revision/review/publish/schedule commands;
 - hardening scheduler/outbox crash recovery, concurrency, expired leases, backlog handling, dead-letter replay and cache-consumer operations with broader failure-injection tests;
 - Java reader/query APIs and migration of GraphQL, search, sitemap and public pages to exact immutable published revisions; the cache epoch must become the real reader/cache invalidation cursor;
 - reconciliation and backup/restore/rollback rehearsal against a real populated Prisma database;
