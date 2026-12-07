@@ -37,7 +37,8 @@ The legacy `scheduledAt`, `publishedAt`, `createdAt` and `updatedAt` fields are 
 | V7 | `V7__add_single_use_service_request_nonces.sql` | Stores one-time service-token `jti` values and expiry times so replayed BFF assertions are rejected without storing bearer tokens or signatures |
 | V8 | `V8__add_publication_cache_epochs.sql` | Adds a monotonic per-publication cache epoch, seeded at zero for existing publications and advanced idempotently by the outbox consumer |
 | V9 | `V9__snapshot_author_details_in_article_revisions.sql` | Adds required author name, slug, role, bio and avatar snapshots to every immutable revision; backfills legacy revisions from current author profiles under a one-migration trigger override |
-| V10 | `V10__add_shared_postgres_rate_limit_buckets.sql` | Adds shared, indexed PostgreSQL rate-limit buckets for production BFF requests when Redis is not provisioned |\n| V11 | `V11__store_media_asset_bytes_in_postgres.sql` | Adds nullable `BYTEA` storage for small media uploads in the database-backed Free profile; existing media metadata remains intact |
+| V10 | `V10__add_shared_postgres_rate_limit_buckets.sql` | Adds shared, indexed PostgreSQL rate-limit buckets for production BFF requests when Redis is not provisioned |
+| V11 | `V11__store_media_asset_bytes_in_postgres.sql` | Adds nullable `BYTEA` storage for small media uploads in the database-backed Free profile; existing media metadata remains intact |
 
 Flyway is disabled by default (`EDITION_FLYWAY_ENABLED=false`). `baseline-on-migrate` is false and Flyway clean is disabled. An application startup must not silently adopt or mutate a live Prisma database.
 
