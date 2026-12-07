@@ -71,7 +71,8 @@ class ArticleRevisionCommandServiceIntegrationTest {
                 SELECT "title", "body", "heroAlt", "imageCredit",
                        "galleryImages"::text AS "gallery",
                        "seoMetadata"::text AS "seo",
-                       "contentHash", "authorId", "createdByUserId"
+                       "contentHash", "authorId", "authorName", "authorSlug", "authorRole",
+                       "authorBio", "authorAvatar", "createdByUserId"
                 FROM "ArticleRevision"
                 WHERE "id" = ?
                 """, result.revisionId());
@@ -84,6 +85,11 @@ class ArticleRevisionCommandServiceIntegrationTest {
         assertThat(revision.get("seo").toString()).contains("Revised story");
         assertThat(revision.get("contentHash").toString().trim()).isEqualTo(result.contentHash());
         assertThat(revision.get("authorId")).isEqualTo(fixture.authorId());
+        assertThat(revision.get("authorName")).isEqualTo("Integration Author");
+        assertThat(revision.get("authorSlug")).isEqualTo("author-" + fixture.authorId().substring(4));
+        assertThat(revision.get("authorRole")).isEqualTo("Contributor");
+        assertThat(revision.get("authorBio")).isEqualTo("Bio");
+        assertThat(revision.get("authorAvatar")).isEqualTo("");
         assertThat(revision.get("createdByUserId")).isEqualTo(fixture.userId());
 
         assertThat(countForArticle("ArticleRevision", fixture.articleId())).isEqualTo(2);
