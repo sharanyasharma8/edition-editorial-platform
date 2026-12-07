@@ -1,0 +1,2 @@
+ALTER TABLE "MediaAsset"
+    ADD COLUMN IF NOT EXISTS "data" BYTEA;
