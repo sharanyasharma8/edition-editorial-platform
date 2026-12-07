@@ -43,10 +43,10 @@ class FlywayCleanDatabaseTest {
         Integer successfulMigrations = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                 FROM public.flyway_schema_history
-                WHERE success = TRUE AND version IN ('1', '2')
+                WHERE success = TRUE AND version IN ('1', '2', '3', '4')
                 """, Integer.class);
 
-        assertThat(successfulMigrations).isEqualTo(2);
+        assertThat(successfulMigrations).isEqualTo(4);
 
         Integer fullRevisionColumns = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
@@ -70,11 +70,26 @@ class FlywayCleanDatabaseTest {
                     'Organization', 'OrganizationMembership', 'PublicationMembership',
                     'PublicationInvitation', 'UserSession', 'ArticleRevision', 'ArticleRevisionApproval',
                     'ScheduledPublicationJob', 'TransactionalOutbox',
-                    'OutboxConsumerReceipt', 'EditorialAuditEvent', 'CommandIdempotency'
+                    'OutboxConsumerReceipt', 'EditorialAuditEvent', 'CommandIdempotency', 'ArticleContributorAssignment'
                   )
                 """, Integer.class);
 
-        assertThat(tenantTables).isEqualTo(12);
+        assertThat(tenantTables).isEqualTo(13);
+
+        Integer deferredRevisionPointers = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM information_schema.table_constraints
+                WHERE table_schema = 'public'
+                  AND table_name = 'Article'
+                  AND constraint_name IN (
+                    'Article_currentRevision_fkey', 'Article_publishedRevision_fkey',
+                    'Article_approvedRevision_fkey', 'Article_scheduledRevision_fkey'
+                  )
+                  AND is_deferrable = 'YES'
+                  AND initially_deferred = 'YES'
+                """, Integer.class);
+
+        assertThat(deferredRevisionPointers).isEqualTo(4);
 
         String publicationTimeZoneType = jdbcTemplate.queryForObject("""
                 SELECT data_type
