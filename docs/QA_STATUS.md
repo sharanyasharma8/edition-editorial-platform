@@ -2,7 +2,7 @@
 
 **Snapshot date:** 7 December 2026  
 **Default/release branch:** `main`  
-**Current main merge commit:** `bcc102f109ec80dc4c78a2a5d7104650a8bbc8eb`  
+**Edition 2.0 merge commit:** `bcc102f109ec80dc4c78a2a5d7104650a8bbc8eb`  
 **Merged Java/Flyway foundation PR:** [#4 — Java/Flyway migration foundation](https://github.com/sharanyasharma8/edition-editorial-platform/pull/4)  
 **Merged Edition 2.0 workflow/reader PR:** [#5 — Edition 2.0 workflow and immutable reader](https://github.com/sharanyasharma8/edition-editorial-platform/pull/5)
 
@@ -215,7 +215,7 @@ PR #3 and PR #4 are merged into `main`. The latest main-branch CI includes a rea
 9. Only after all gates pass, perform a single-writer release: route all editorial commands through Java and disable Prisma writes/migrations in the same release. Retire Prisma write paths only after verified rollback and recovery.
 
 
-PR #4 is merged, but the merge is only the tested migration foundation. The current Next.js/Prisma application remains the active product and sole write authority. No Java production deployment, real-data baseline, or writer cutover has occurred.
+PR #4 and PR #5 are merged. The Java workflow/reader implementation is now in main, but remains staged behind feature flags. Next.js/Prisma remains the active application writer and reader. No Java production deployment, real-data baseline, or writer/reader cutover has occurred.
 
 
 ## PR #5 — Edition 2.0 domain parity and immutable reader (7 December 2026)
@@ -238,11 +238,11 @@ Status: **merged into main; not deployed as the active writer/reader**. Current 
 
 ### Latest Java evidence
 
-[Java CI run 47850550360](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47850550360) passed the H2/unit and PostgreSQL phases. The PostgreSQL-enabled phase reported **83 tests, zero failures, zero errors and zero skips**. This includes five reader service/HTTP integration scenarios, seven create-draft scenarios, ten revision-save scenarios, thirteen workflow scenarios, three scheduler/outbox scenarios, V1–V9 clean and populated-synthetic migration tests, and service-token authentication/replay tests.
+[Java CI run 47852186761](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761) passed the H2/unit and PostgreSQL phases. The PostgreSQL-enabled phase reported **83 tests, zero failures, zero errors and zero skips**. This includes five reader service/HTTP integration scenarios, seven create-draft scenarios, ten revision-save scenarios, thirteen workflow scenarios, three scheduler/outbox scenarios, V1–V9 clean and populated-synthetic migration tests, and service-token authentication/replay tests.
 
 ### Latest full web evidence
 
-[Full web CI run 47850550136](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47850550136) passed every executed job:
+[Full web CI run 47852186850](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850) passed every executed job:
 
 | Job | Result |
 |---|---|
@@ -255,7 +255,7 @@ Status: **merged into main; not deployed as the active writer/reader**. Current 
 | Lighthouse lab measurements | **PASS — 12 samples** |
 | Live Render public health and reader smoke | **SKIPPED** on this PR run; the merged-main public smoke is separately verified |
 
-The Lighthouse samples scored **100 Performance, 100 Best Practices and 100 SEO** on every route; Accessibility was **98** on the two publication homepages and **100** on the two article pages. These are repeated local desktop lab measurements, not field Core Web Vitals or a formal WCAG conformance audit. [Lighthouse reports](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47850550136/artifacts/16073582085).
+The Lighthouse samples scored **100 Performance, 100 Best Practices and 100 SEO** on every route; Accessibility was **98** on the two publication homepages and **100** on the two article pages. These are repeated local desktop lab measurements, not field Core Web Vitals or a formal WCAG conformance audit. [Lighthouse reports](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850/artifacts/16073582085).
 
 ### Remaining release gates — not demonstrated by CI
 
