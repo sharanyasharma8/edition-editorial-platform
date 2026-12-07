@@ -63,3 +63,15 @@ Before any BFF route is delegated to Java, the repository still needs short-live
 
 Do not configure both systems to write the same records.
 
+
+## Java internal editorial command
+
+The OpenAPI 3.1 source of truth is `services/editorial-api/src/main/resources/openapi/editorial-api-v1.yaml`. It documents the private revision-save operation and its typed request, response and error schemas. TypeScript types are generated from this contract by `npm run generate:editorial-api`; `predev`, `pretypecheck` and `prebuild` run generation automatically. The generated declaration is intentionally ignored by Git because it is a reproducible build artifact.
+
+| Method | Path | Authentication | Purpose |
+|---|---|---|---|
+| POST | `/internal/v1/publications/:publicationId/articles/:articleId/revisions` | Single-use short-lived BFF HS256 token | Save complete immutable draft revision |
+
+The service token is limited to 60 seconds, bound to issuer and audience, has the `editorial:write` scope, and includes a one-time `jti`. Java stores the `jti` in PostgreSQL and rejects duplicate use. Its subject is taken only from the verified signature; publication role and article assignment are read from stored membership records.
+
+Java errors use `{ code, message, requestId }` with stable machine-readable codes. The Next.js server-only client maps these to `JavaEditorialApiError`. The helper is not yet called by the existing editor routes; do not perform dual writes.
