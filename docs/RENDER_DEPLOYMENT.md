@@ -52,7 +52,7 @@ The health endpoint intentionally marks database, Redis, and the separate AI ser
 
 The repository also includes `render.neon.yaml`. Use this only when you want a no-cost **database-persisted Prisma portfolio deployment** while keeping the existing Free demo unchanged.
 
-This profile provisions one Render Free Node web service and expects you to supply a Neon PostgreSQL connection string. It does not create any paid Render resources, Redis, a worker, or a cron job. It is an intermediate persistence option: **the application remains Next.js/Prisma. It does not deploy Java, run Flyway V1–V10, or complete the Java writer/reader cutover.**
+This profile provisions one Render Free Node web service and expects you to supply a Neon PostgreSQL connection string. It does not create any paid Render resources, Redis, a worker, or a cron job. It is an intermediate persistence option: **the application remains Next.js/Prisma. It does not deploy Java, run Flyway V1–V11, or complete the Java writer/reader cutover.**
 
 ### Set it up
 
