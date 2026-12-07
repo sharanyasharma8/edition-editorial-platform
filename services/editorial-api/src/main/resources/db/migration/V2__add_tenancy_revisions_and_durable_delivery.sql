@@ -122,7 +122,8 @@ SELECT
     u."role"::text::"PublicationRole",
     'ACTIVE'
 FROM "User" u
-CROSS JOIN "Publication" p;
+CROSS JOIN "Publication" p
+WHERE u."role" IN ('EDITOR', 'ADMIN');
 
 CREATE INDEX "PublicationMembership_user_status_idx"
     ON "PublicationMembership"("userId", "status");
