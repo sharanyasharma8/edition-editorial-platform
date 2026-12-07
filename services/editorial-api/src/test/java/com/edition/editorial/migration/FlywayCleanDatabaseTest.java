@@ -43,10 +43,10 @@ class FlywayCleanDatabaseTest {
         Integer successfulMigrations = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                 FROM public.flyway_schema_history
-                WHERE success = TRUE AND version IN ('1', '2', '3', '4', '5')
+                WHERE success = TRUE AND version IN ('1', '2', '3', '4', '5', '6')
                 """, Integer.class);
 
-        assertThat(successfulMigrations).isEqualTo(5);
+        assertThat(successfulMigrations).isEqualTo(6);
 
         Integer fullRevisionColumns = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
@@ -90,6 +90,17 @@ class FlywayCleanDatabaseTest {
                 """, Integer.class);
 
         assertThat(deferredRevisionPointers).isEqualTo(4);
+
+        Integer assignmentMembershipForeignKey = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM information_schema.table_constraints
+                WHERE table_schema = 'public'
+                  AND table_name = 'ArticleContributorAssignment'
+                  AND constraint_name = 'ArticleContributorAssignment_membership_fkey'
+                  AND constraint_type = 'FOREIGN KEY'
+                """, Integer.class);
+
+        assertThat(assignmentMembershipForeignKey).isEqualTo(1);
 
         String publicationTimeZoneType = jdbcTemplate.queryForObject("""
                 SELECT data_type
