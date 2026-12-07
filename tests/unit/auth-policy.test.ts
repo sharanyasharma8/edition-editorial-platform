@@ -3,11 +3,17 @@ import { isDemoAuthenticationAllowed } from "@/lib/auth-policy";
 
 describe("demo authentication policy", () => {
   it("allows local demo identities during development and tests", () => {
-    expect(isDemoAuthenticationAllowed("development")).toBe(true);
-    expect(isDemoAuthenticationAllowed("test")).toBe(true);
+    expect(isDemoAuthenticationAllowed("development", "false", "false")).toBe(true);
+    expect(isDemoAuthenticationAllowed("test", "false", "false")).toBe(true);
   });
 
-  it("never allows demo identities in a production process", () => {
-    expect(isDemoAuthenticationAllowed("production")).toBe(false);
+  it("rejects demo identities in a normal production deployment", () => {
+    expect(isDemoAuthenticationAllowed("production", "false", "false")).toBe(false);
+    expect(isDemoAuthenticationAllowed("production", "false", "true")).toBe(false);
+    expect(isDemoAuthenticationAllowed("production", "true", "false")).toBe(false);
+  });
+
+  it("allows demo identities only when both Render Free demo gates are explicit", () => {
+    expect(isDemoAuthenticationAllowed("production", "true", "true")).toBe(true);
   });
 });
