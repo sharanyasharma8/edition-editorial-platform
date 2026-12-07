@@ -137,6 +137,75 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /internal/v1/publications/{publicationId}/articles/{articleId}/workflow:
+    post:
+      operationId: executeEditorialWorkflowCommand
+      summary: Execute an authorized editorial workflow transition
+      description: >
+        Server-to-server only. Requires a short-lived, single-use HS256 service
+        token from the Next.js BFF. Java resolves the actor from the token and
+        checks current organization/publication membership and article
+        assignment in PostgreSQL. The command atomically updates the workflow
+        state and revision pointers, appends any human review decision, records
+        audit/outbox events, and stores an idempotent response. Scheduled
+        publication itself is never initiated through this endpoint; it is
+        reserved for the trusted database-backed scheduler.
+      security:
+        - EditionBffServiceToken: []
+      parameters:
+        - in: path
+          name: publicationId
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: articleId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditorialWorkflowCommand"
+      responses:
+        "200":
+          description: The workflow transition completed or an idempotent prior result was returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowCommandResult"
+        "401":
+          description: Missing, invalid, expired or replayed service token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Membership, assignment or role does not authorize the action.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: The publication or article does not exist in the requested scope.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Aggregate version, revision target, state transition or idempotency conflict.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: The command fields or scheduling policy are invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   securitySchemes:
     EditionBffServiceToken:
@@ -285,6 +354,72 @@ components:
         contentHash:
           type: string
           pattern: "^[0-9a-f]{64}$"
+        replayed:
+          type: boolean
+    EditorialWorkflowCommand:
+      type: object
+      additionalProperties: false
+      required: [targetRevisionId, expectedAggregateVersion, idempotencyKey, action]
+      properties:
+        targetRevisionId:
+          type: string
+          minLength: 1
+        expectedAggregateVersion:
+          type: integer
+          format: int64
+          minimum: 1
+        idempotencyKey:
+          type: string
+          minLength: 1
+          maxLength: 160
+        action:
+          type: string
+          enum:
+            - SUBMIT_FOR_REVIEW
+            - REQUEST_CHANGES
+            - APPROVE_REVISION
+            - REJECT_REVISION
+            - PUBLISH_NOW
+            - SCHEDULE
+            - CANCEL_SCHEDULE
+            - UNPUBLISH
+            - ARCHIVE
+            - RESTORE
+        scheduledAt:
+          type: [string, "null"]
+          format: date-time
+        note:
+          type: [string, "null"]
+          maxLength: 1000
+    WorkflowCommandResult:
+      type: object
+      additionalProperties: false
+      required:
+        - articleId
+        - status
+        - aggregateVersion
+        - currentRevisionId
+        - eventType
+        - replayed
+      properties:
+        articleId:
+          type: string
+        status:
+          type: string
+          enum: [DRAFT, REVIEW, SCHEDULED, PUBLISHED, ARCHIVED]
+        aggregateVersion:
+          type: integer
+          format: int64
+        currentRevisionId:
+          type: string
+        approvedRevisionId:
+          type: [string, "null"]
+        scheduledRevisionId:
+          type: [string, "null"]
+        publishedRevisionId:
+          type: [string, "null"]
+        eventType:
+          type: string
         replayed:
           type: boolean
     ApiError:
