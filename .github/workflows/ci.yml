@@ -248,6 +248,34 @@ jobs:
 
           puts "Render Blueprint valid: one Singapore Free web service; no paid datastores or workers."
           RUBY
+      - name: Validate optional Neon-backed Free deployment profile
+        run: |
+          ruby -ryaml <<'RUBY'
+          config = YAML.safe_load_file("render.neon.yaml")
+          services = config.fetch("services")
+          abort "Expected exactly one web service" unless services.length == 1
+
+          service = services.first
+          env = service.fetch("envVars").to_h { |entry| [entry["key"], entry] }
+          abort "Neon profile must remain on the free Node web plan" unless
+            service["type"] == "web" &&
+            service["runtime"] == "node" &&
+            service["plan"] == "free"
+          abort "Neon database URL must be configured as a private sync value" unless
+            env.dig("DATABASE_URL", "sync") == false
+          abort "Database mode must be enabled" unless env.dig("EDITION_USE_DB", "value") == "true"
+          abort "Local JSON demo mode must be disabled" unless env.dig("RENDER_FREE_DEMO", "value") == "false"
+          abort "Demo credential authentication must be disabled" unless env.dig("ENABLE_DEMO_AUTH", "value") == "false"
+          abort "Redis and AI sidecar must not be provisioned for this profile" unless
+            !env.key?("REDIS_URL") && !env.key?("AI_SERVICE_URL")
+          abort "The deployment must migrate Prisma and seed before app startup" unless
+            service["startCommand"].include?("prisma migrate deploy") &&
+            service["startCommand"].include?("prisma/seed.ts")
+          abort "No extra paid resources may be part of this profile" if
+            config.key?("databases") || services.any? { |item| %w[worker cron keyvalue pserv].include?(item["type"]) }
+
+          puts "Neon profile valid: one Singapore Free web service connected to an externally supplied PostgreSQL URL."
+          RUBY
 
   lighthouse:
     name: Lighthouse lab measurements
