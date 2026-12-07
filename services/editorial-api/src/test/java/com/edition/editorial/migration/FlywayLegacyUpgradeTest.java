@@ -124,9 +124,9 @@ class FlywayLegacyUpgradeTest {
                     "SELECT COUNT(*) FROM \"EditorialAuditEvent\"")).isZero();
 
             assertThat(queryLong(jdbc, schema, """
-                    SELECT COUNT(*) FROM flyway_schema_history
+                    SELECT COUNT(*) FROM "flyway_schema_history"
                     WHERE "success" = TRUE AND "version" IN ('1', '2')
-                    """, true)).isEqualTo(2);
+                    """)).isEqualTo(2);
 
             assertRevisionCannotBeMutated(schema);
         } finally {
@@ -283,15 +283,10 @@ class FlywayLegacyUpgradeTest {
     }
 
     private long queryLong(JdbcTemplate jdbc, String schema, String sql) {
-        return jdbc.queryForObject(
-                "SELECT COUNT(*) FROM (" + sql.trim().replaceFirst("^SELECT COUNT\\(\\*\\) FROM ", "SELECT 1 FROM ") + ") q",
-                Long.class);
-    }
-
-    private long queryLong(JdbcTemplate jdbc, String schema, String sql, boolean historyTable) {
-        return jdbc.queryForObject(
-                "SELECT COUNT(*) FROM \"" + schema + "\".\"flyway_schema_history\" WHERE \"success\" = TRUE AND \"version\" IN ('1', '2')",
-                Long.class);
+        String qualifiedSql = sql
+                .replace("FROM \\"", "FROM \\"" + schema + "\\".\\"")
+                .replace("JOIN \\"", "JOIN \\"" + schema + "\\".\\"");
+        return jdbc.queryForObject(qualifiedSql, Long.class);
     }
 
     private void assertRevisionCannotBeMutated(String schema) throws SQLException {
