@@ -2,22 +2,35 @@
 
 **Snapshot date:** 7 December 2026  
 **Default/release branch:** `main`  
-**Functional merge commit (verified 8/8):** `803902a4d1dd92af8ea17ec1e64c72e869cc23ea`  
-**Merged deployment PR:** [#3 — Prepare EDITION for Render Free](https://github.com/sharanyasharma8/edition-editorial-platform/pull/3)  
-**Merged Java foundation PR:** [#4 — Java/Flyway migration foundation](https://github.com/sharanyasharma8/edition-editorial-platform/pull/4)
+**Current main merge commit:** `bcc102f109ec80dc4c78a2a5d7104650a8bbc8eb`  
+**Merged Java/Flyway foundation PR:** [#4 — Java/Flyway migration foundation](https://github.com/sharanyasharma8/edition-editorial-platform/pull/4)  
+**Merged Edition 2.0 workflow/reader PR:** [#5 — Edition 2.0 workflow and immutable reader](https://github.com/sharanyasharma8/edition-editorial-platform/pull/5)
 
 ## Current release status
 
-The Render Free deployment foundation and Java/Flyway migration foundation are both merged into `main`. The AI governance/consent work from PR #1 is included in the Render release merge. PR #2 was closed as superseded by the merged CI/deployment workflow. There are no open pull requests among these four work items.
+PR #5 is **merged into main**. The merged changes add transactional Java create-draft, revision-save and editorial workflow commands; Flyway V1–V9; the public immutable revision reader; gated Next.js reader adapters; opt-in database session revocation; and opt-in scheduler/outbox workers. The PR did not switch the live CMS routes, active reader, or Render Free demo to Java. Next.js/Prisma remains the active application writer and reader. No dual writes were introduced.
 
-[Main-branch CI run 47823907186](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47823907186) passed **8/8 jobs** on commit `803902a`: web quality and production build; Storybook; Render Blueprint validation; AI contracts/evaluation; Docker Compose integration; PostgreSQL browser E2E; Lighthouse; and live Render public health plus THE EDIT/FORM route smoke.
+The AI governance and external-processing consent work from PR #1, CI fixes from PR #2, Render Free deployment from PR #3, and the Java foundation from PR #4 are also merged. GitHub reports **no open pull requests** for this repository at this snapshot.
 
-[Java/Flyway CI run 47822844567](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47822844567) passed on the Java foundation head before merge. The PostgreSQL-enabled Java execution ran 55 tests with zero failures, errors, or skips and applied V1–V7 to clean and populated synthetic PostgreSQL fixtures.
+### Final merged PR #5 verification
 
-PR [#5 — Edition 2.0 workflow and immutable reader](https://github.com/sharanyasharma8/edition-editorial-platform/pull/5) is open and ready for review, but is **not merged or deployed**. It adds Java create/revision/workflow commands, scheduled/outbox workers, opt-in database session revocation, V1–V9 and the immutable published reader. All current PR CI checks have now passed:
-- [Java/PostgreSQL run 47850550360](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47850550360): **83 tests, zero failures, zero errors and zero skips** in the PostgreSQL-enabled phase.
-- [Full web run 47850550136](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47850550136): web quality/build, Storybook, Compose, AI contracts, Render Blueprint, PostgreSQL browser E2E and Lighthouse all passed. The PR-only live Render public smoke job was skipped by workflow design; live Render health and THE EDIT/FORM route smoke remain separately verified on merged main.
+[Java/PostgreSQL CI run 47852186761](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761) passed on the final PR head `46ff8dbcd4f272d79021658862f5f1aa9bafe7f4`. The PostgreSQL-enabled Maven phase ran **83 tests with zero failures, zero errors and zero skips**. It covered create-draft, immutable revision saves, workflow transitions, scheduled publication, outbox/cache epochs, public reader queries, V1–V9 clean migration, populated synthetic legacy upgrade, token replay protection and service metadata.
 
+[Full application CI run 47852186850](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850) completed successfully for every applicable job:
+- Web TypeScript, ESLint, unit tests and Next.js production build: **PASS**
+- Storybook production build: **PASS**
+- Docker Compose smoke with PostgreSQL, Redis, AI and web: **PASS**
+- AI service contract and deterministic evaluation: **PASS**
+- Render Free Blueprint validation: **PASS**
+- PostgreSQL browser E2E: **PASS — 9/9**
+- Lighthouse lab measurements: **PASS — 12 samples**
+- PR-only live Render health/reader smoke: **SKIPPED** by workflow design; the separate merged-main run [47823907186](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47823907186) had already verified the live Render health profile and HTTP 200 responses for both THE EDIT and FORM routes.
+
+The 83-test PostgreSQL phase is the acceptance result; the preceding H2/unit phase also discovers the same 83 tests but skips the PostgreSQL-specific scenarios by design. The PostgreSQL-enabled phase then executes all 83 with no skips.
+
+### What this verification proves — and does not prove
+
+CI proves the implementation and disposable PostgreSQL fixtures. It does **not** prove that a real populated Prisma database has been baselined or migrated, that Java is deployed in a durable environment, that the existing Studio routes use Java, or that a production rollback/restore has been rehearsed. The Render Free profile remains a resettable demonstration with ephemeral storage and does not run Java, PostgreSQL, Redis, or the background workers.
 
 ## Render deployment profile
 
@@ -189,17 +202,18 @@ The same run applied V1–V7 to the clean PostgreSQL schema and upgraded the pop
 
 PR #3 and PR #4 are merged into `main`. The latest main-branch CI includes a real public smoke of the Render URL: the live health profile and both `/edit` and `/form` routes passed. Authenticated Studio login, live CMS mutations, media upload and AI UI interactions were not included in that public smoke and still need manual verification. The Render Free profile remains a resettable portfolio demo with local JSON data and an ephemeral filesystem; do not use it for durable editorial/customer data.
 
-### Remaining gates from the merged-main baseline (addressed partly by PR #5)
+### Remaining release gates after PR #5
 
-1. Integrate server-side session IDs, expiry, revocation, rotation and logout while preserving the existing HTTP-only cookie, scrypt hashes, same-origin/CSRF and rate-limiting guarantees.
-2. Complete Java command parity for the full editorial workflow; each state transition must atomically persist state, audit and outbox data.
-3. Implement and test durable scheduler, outbox and cache consumers, including crash recovery, expired leases, duplicate delivery, retry/backlog handling and invalidation failure modes.
-4. Migrate GraphQL, search, sitemap and public page reads to exact immutable published revisions; verify draft/scheduled isolation and publication-scoped cache behavior.
-5. Run an explicit Flyway baseline and V1–V7 migration against a disposable copy of a real populated Prisma database; collect source/target row counts, relationships, SHA-256 hashes and media reconciliation.
-6. Rehearse backup restore, migration interruption, rollback/forward repair and deployment recovery.
-7. Improve application-wide automated test coverage; current suite is green but the aggregate statement coverage is low.
-8. Complete the remaining authenticated Studio/AI/media manual checks on the live Render URL, and complete load/security/privacy/accessibility reviews before production claims.
-9. Only then perform a controlled single-writer cutover: stop Prisma writes/migrations in the same release Java becomes the sole writer. Do not dual-write or silently fall back to JSON.
+1. Preserve the active boundary: do not enable Java writes or reads in the deployed app until the real target database is baselined, migrated and reconciled. Do not dual-write.
+2. Complete Java parity for media upload/object lifecycle, contributor administration and taxonomy/publication settings. Existing Studio media, contributor and taxonomy routes remain on the Prisma path.
+3. Wire the Java create/revision/workflow BFF clients into the browser-facing CMS routes only after end-to-end tests prove editor/author permissions, same-origin/CSRF checks, rate limits, validation, error handling and idempotency. Do not enable a partial writer cutover that leaves another route writing the same records through Prisma.
+4. Keep `EDITION_JAVA_READER_ENABLED=false` until Java is deployed, V1–V9 have been adopted on the target database, publication cache epochs are operational, and GraphQL/article/search/author/sitemap parity is verified against the actual data.
+5. Run the read-only reconciliation tool against a disposable copy of the populated Prisma database. Record source/target counts, relationship exceptions, SHA-256 evidence and media-reference reconciliation. Do not infer legacy memberships, historical bylines or reviewer identities.
+6. Rehearse backup restoration, migration interruption, rollback/forward repair, lease recovery and deployment recovery against that populated copy.
+7. Deploy and monitor the Java API, scheduler and outbox workers in a durable environment. Complete load, security, privacy, accessibility and content-rights reviews.
+8. Complete the remaining manual live Render checks: authenticated Studio login/role boundaries/logout, media upload and deterministic assistant UI; also verify wake-after-idle. These are checks of the existing demo, not Java cutover.
+9. Only after all gates pass, perform a single-writer release: route all editorial commands through Java and disable Prisma writes/migrations in the same release. Retire Prisma write paths only after verified rollback and recovery.
+
 
 PR #4 is merged, but the merge is only the tested migration foundation. The current Next.js/Prisma application remains the active product and sole write authority. No Java production deployment, real-data baseline, or writer cutover has occurred.
 
@@ -208,7 +222,7 @@ PR #4 is merged, but the merge is only the tested migration foundation. The curr
 
 Branch: `architecture/edition-2.0-workflow-parity`  
 PR: [#5 — transactional workflow command parity](https://github.com/sharanyasharma8/edition-editorial-platform/pull/5)  
-Status: **open and ready for review; not merged or deployed**. Current product reader and writer remain Next.js/Prisma.
+Status: **merged into main; not deployed as the active writer/reader**. Current product reader and writer remain Next.js/Prisma.
 
 ### Implemented and CI-verified on the PR branch
 
