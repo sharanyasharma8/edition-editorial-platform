@@ -1,3 +1,7 @@
+edition:
+  service-auth:
+    secret-base64: ${EDITION_SERVICE_AUTH_SECRET_BASE64:}
+
 spring:
   application:
     name: edition-editorial-api
