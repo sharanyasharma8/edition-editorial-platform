@@ -78,7 +78,7 @@ export async function authenticateCredentials(email: string, password: string): 
 }
 
 function isDatabaseSessionRevocationEnabled() {
-  return shouldEnableDatabaseSessionRevocation();
+  return isSessionRevocationEnabled();
 }
 
 async function verifySessionToken(token: string) {
