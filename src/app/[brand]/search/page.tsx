@@ -4,7 +4,7 @@ import { SearchExperience } from "@/components/SearchExperience";
 import { isBrandSlug, PUBLICATIONS } from "@/lib/brands";
 import { querySearchFeed } from "@/lib/graphql/client";
 import type { BrandSlug } from "@/lib/types";
-export async function generateMetadata({ params }: { params: Promise<{ brand: string }> }): Promise<Metadata> { const { brand } = await params; return isBrandSlug(brand) ? { title: `Search — ${PUBLICATIONS[brand].name}` } : {}; }
+export async function generateMetadata({ params }: { params: Promise<{ brand: string }> }): Promise<Metadata> { const { brand } = await params; return isBrandSlug(brand) ? { title: `Search — ${PUBLICATIONS[brand].name}`, description: `Search stories, people and ideas from ${PUBLICATIONS[brand].name}, an EDITION journal.` } : {}; }
 export default async function SearchPage({ params }: { params: Promise<{ brand: string }> }) {
   const { brand } = await params; if (!isBrandSlug(brand)) notFound();
   const stories = await querySearchFeed(brand as BrandSlug);

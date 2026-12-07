@@ -12,7 +12,7 @@ export default defineConfig({
 	projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 	...(process.env.E2E_BASE_URL ? {} : {
 		webServer: {
-			command: "node .next/standalone/server.js",
+			command: "mkdir -p .next/standalone/.next && cp -R .next/static .next/standalone/.next/static && cp -R public .next/standalone/public && node .next/standalone/server.js",
 			url: baseURL,
 			reuseExistingServer: !process.env.CI,
 			timeout: 120_000,

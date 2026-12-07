@@ -2,6 +2,7 @@ import { getSession } from "@/lib/auth";
 import { consumeRateLimit } from "@/lib/cache";
 import { getClientAddress, isSameOriginRequest } from "@/lib/request-security";
 import { z } from "zod";
+import { getExternalProcessingDenial } from "@/lib/ai-processing-policy";
 
 const requestSchema = z.object({
   title: z.string().trim().min(3).max(180),
@@ -25,12 +26,13 @@ export async function POST(request: Request) {
   if (!parsed.success) return new Response("Invalid editorial request.", { status: 400 });
   const payload = parsed.data;
   const provider = (process.env.AI_PROVIDER || "demo").toLowerCase();
-  const externalEnabled = process.env.AI_EXTERNAL_PROCESSING_ENABLED === "true";
-  if (provider === "openai" && !externalEnabled) {
-    return new Response("External AI processing is disabled by server policy. No draft text was sent to a provider.", { status: 503 });
-  }
-  if (provider === "openai" && !payload.allowExternalProcessing) {
-    return new Response("Confirm that this draft is approved for external AI processing before continuing.", { status: 400 });
+  if (provider === "openai") {
+    const denial = getExternalProcessingDenial(
+      session.role,
+      process.env.AI_EXTERNAL_PROCESSING_ENABLED === "true",
+      payload.allowExternalProcessing,
+    );
+    if (denial) return new Response(denial.message, { status: denial.status });
   }
   const remote = process.env.AI_SERVICE_URL;
   if (provider === "openai" && !remote) {

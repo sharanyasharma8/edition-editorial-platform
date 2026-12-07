@@ -29,12 +29,12 @@ async function main() {
   }
   await prisma.user.upsert({
     where: { email: editor.toLowerCase() },
-    update: { name: "Edition Editor", role: "EDITOR", passwordHash: passwordHash(editorPassword) },
+    update: { name: "Edition Editor", role: "EDITOR" },
     create: { email: editor.toLowerCase(), name: "Edition Editor", role: "EDITOR", passwordHash: passwordHash(editorPassword) },
   });
   await prisma.user.upsert({
     where: { email: author.toLowerCase() },
-    update: { name: "Edition Contributor", role: "AUTHOR", passwordHash: passwordHash(authorPassword) },
+    update: { name: "Edition Contributor", role: "AUTHOR" },
     create: { email: author.toLowerCase(), name: "Edition Contributor", role: "AUTHOR", passwordHash: passwordHash(authorPassword) },
   });
   console.log("EDITION seed complete.");
