@@ -20,12 +20,12 @@ class ServiceInfoControllerTest {
     private MockMvc mockMvc;
 
     @Test
-    void reportsThatTheBootstrapIsAliveWithoutClaimingEditorialReadiness() throws Exception {
+    void reportsPublicReaderAndInternalCommandsWithoutClaimingDatabaseReadiness() throws Exception {
         mockMvc.perform(get("/v1/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("alive"))
                 .andExpect(jsonPath("$.service").value("edition-editorial-api"))
-                .andExpect(jsonPath("$.mode").value("read-only-bootstrap"));
+                .andExpect(jsonPath("$.mode").value("public-reader-and-internal-commands"));
     }
 
     @Test
