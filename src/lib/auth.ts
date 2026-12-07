@@ -51,21 +51,23 @@ export async function authenticateCredentials(email: string, password: string): 
     return { id: account.id, email: account.email, name: account.name, role: account.role };
   }
 
-  // Demo identities are development-only. A production process must use the
-  // database-backed account path above; there is no production demo-auth switch.
+  // Production demo identities are permitted only in the isolated Render Free
+  // portfolio profile. In that profile, credentials must be supplied privately
+  // by the deployment environment; no example password is a production fallback.
   if (!isDemoAuthenticationAllowed()) return null;
+  const production = process.env.NODE_ENV === "production";
 
   const accounts = [
     {
-      email: process.env.DEMO_EDITOR_EMAIL || "editor@edition.studio",
-      password: process.env.DEMO_EDITOR_PASSWORD || "edition-demo-pass",
+      email: process.env.DEMO_EDITOR_EMAIL || (production ? "" : "editor@edition.studio"),
+      password: process.env.DEMO_EDITOR_PASSWORD || (production ? "" : "edition-demo-pass"),
       id: "demo-editor",
       name: "Edition Editor",
       role: "EDITOR" as const,
     },
     {
-      email: process.env.DEMO_AUTHOR_EMAIL || "author@edition.studio",
-      password: process.env.DEMO_AUTHOR_PASSWORD || "author-demo-pass",
+      email: process.env.DEMO_AUTHOR_EMAIL || (production ? "" : "author@edition.studio"),
+      password: process.env.DEMO_AUTHOR_PASSWORD || (production ? "" : "author-demo-pass"),
       id: "demo-author",
       name: "Edition Contributor",
       role: "AUTHOR" as const,
