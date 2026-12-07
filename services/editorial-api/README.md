@@ -118,3 +118,46 @@ Use at least 32 random bytes. Do not commit the key, put it in `.env.example`, o
 The Next.js server-only client is `src/lib/java-editorial-client.ts`. It calls the existing `getSession()` implementation itself; callers do not pass a browser-supplied user ID or role. The browser-facing route must still apply the existing same-origin/CSRF check and rate limit before using the helper.
 
 The new Java endpoint is not wired into the existing CMS routes or editor UI yet. Existing Next.js/Prisma routes remain the only active product write path while command/query parity and session revocation work is completed. Do not enable both writers.
+
+
+## Transactional editorial workflow commands
+
+The private BFF endpoint
+`POST /internal/v1/publications/{publicationId}/articles/{articleId}/workflow`
+accepts a target revision, expected aggregate version, idempotency key and one
+supported action: submit for review, request changes, approve, reject, publish
+now, schedule, cancel schedule, unpublish, archive or restore. Scheduled
+completion is deliberately not an HTTP command.
+
+The command service locks the publication and article, rechecks current
+organization/publication membership and author assignment, validates the exact
+current immutable revision, and stores the workflow transition, human approval
+decision (when applicable), audit event, outbox event and idempotency response
+in one PostgreSQL transaction. Publishing and scheduling require the latest
+decision for the exact revision to be a human APPROVED decision; a pointer by
+itself is not sufficient evidence. Browser clients still must not call the
+internal service directly, and the existing CMS routes remain on Prisma until
+a controlled single-writer cutover.
+
+## Durable scheduler and outbox workers
+
+The opt-in workers are enabled only when
+`EDITION_WORKERS_ENABLED=true` is configured on the Java deployment. They are
+disabled by default. The scheduler claims due rows with PostgreSQL
+`FOR UPDATE SKIP LOCKED` leases, then locks publication, article and job in
+the same order as editorial commands. It publishes only the exact current,
+scheduled and approved revision with a current human approval record. Invalid
+or stale work is moved to `REQUIRES_REVIEW`; transient failures use bounded
+retry/backoff and then `DEAD_LETTER`. Expired leases can be reclaimed.
+
+The outbox worker has a durable `publication-cache-epoch-v1` consumer. It
+writes a consumer receipt and increments `PublicationCacheEpoch` in the same
+transaction before acknowledging the event. The monotonic epoch is a durable
+invalidation cursor; downstream reader/cache integration must consume it
+before Java becomes the reader authority. Failed deliveries use bounded
+retry/backoff and dead-letter after eight attempts.
+
+Flyway V8 creates and seeds `PublicationCacheEpoch`. Neither worker should be
+enabled until V1–V8 have been adopted and the service has a verified database
+connection. Local tests call the workers directly against disposable
+PostgreSQL fixtures; they do not imply that a worker has been deployed.
