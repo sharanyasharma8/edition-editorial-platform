@@ -35,6 +35,34 @@ describe("editorial persistence mode", () => {
     );
   });
 
+  it("allows JSON only as a read-only input during Next production static generation", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("EDITION_USE_DB", "false");
+    vi.stubEnv("RENDER_FREE_DEMO", "false");
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+
+    const repository = await import("@/lib/repository");
+    await expect(repository.getCmsArticles()).resolves.toBeInstanceOf(Array);
+  });
+
+  it("does not allow production build-time writes to fall back to local JSON", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("EDITION_USE_DB", "false");
+    vi.stubEnv("RENDER_FREE_DEMO", "false");
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+
+    const repository = await import("@/lib/repository");
+    await expect(repository.createArticle({
+      title: "Build-time write should fail",
+      dek: "This is not an allowed production build mutation.",
+      brand: "edit",
+      category: "Culture",
+      body: "An attempted local write during production build must be rejected.",
+    }, "build-test")).rejects.toThrow(
+      "Durable PostgreSQL storage is required in production.",
+    );
+  });
+
   it("fails closed when PostgreSQL mode is enabled without a database URL", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("EDITION_USE_DB", "true");
