@@ -44,7 +44,7 @@ The deployment is suitable for a resettable portfolio demonstration, not durable
 
 - The Render Free profile is not production-grade and is intentionally single-instance and non-durable.
 - Free Render Postgres expires after 30 days; the Blueprint therefore does not create one. Free Key Value data is not persisted across restarts; the Blueprint does not create one.
-- Scheduled stories are not automatically published by a background scheduler in the free profile. The Java scheduler and outbox worker exist on the Edition 2.0 branch but are opt-in and not deployed on Render Free. Keep them disabled until Flyway V1–V9 are adopted on the durable target database and the Java worker deployment is operationally monitored.
+- Scheduled stories are not automatically published by a background scheduler in the free profile. The Java scheduler and outbox worker are merged into `main` but remain opt-in and are not deployed on Render Free. Keep them disabled until Flyway V1–V9 are adopted on the durable target database and the Java worker deployment is operationally monitored.
 - The optional S3 adapter remains in the application code for a future separately configured object-storage deployment, but no bucket, credentials, AWS infrastructure, or AWS deployment workflow is included in the Render profile.
 - AI prompt-injection resistance and factual reliability require ongoing evaluation; model output is not automatically trustworthy.
 - `/api/health/live` is a liveness check. `/api/health` reports the active profile and any dependencies intentionally skipped for the Render Free demo.
