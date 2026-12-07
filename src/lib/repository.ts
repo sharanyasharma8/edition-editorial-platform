@@ -82,13 +82,21 @@ export async function listArticles(options: {
 } = {}): Promise<Article[]> {
   if ((!options.status || options.status === "PUBLISHED") && isJavaReaderEnabled()) {
     try {
-      const page = await listPublishedArticlesFromJava(options.brand ?? "edit", {
-        category: options.category,
-        tag: options.tag,
-        query: options.query,
-        limit: options.limit,
-      });
-      return page.items.map(mapJavaPublishedArticle);
+      const publications: BrandSlug[] = options.brand ? [options.brand] : ["edit", "form"];
+      const pages = await Promise.all(publications.map((publication) =>
+        listPublishedArticlesFromJava(publication, {
+          category: options.category,
+          tag: options.tag,
+          query: options.query,
+          limit: options.limit ?? 48,
+        }),
+      ));
+      const articles = pages.flatMap((page) => page.items.map(mapJavaPublishedArticle));
+      articles.sort((left, right) =>
+        Number(right.featured) - Number(left.featured)
+        || Date.parse(right.publishedAt) - Date.parse(left.publishedAt),
+      );
+      return options.limit ? articles.slice(0, options.limit) : articles;
     } catch (error) {
       console.error("[edition] Java published-article query failed.", error);
       throw new Error("Editorial content is temporarily unavailable.");
