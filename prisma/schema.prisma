@@ -95,3 +95,13 @@ model MediaAsset {
   height      Int?
   createdAt   DateTime @default(now())
 }
+
+
+model RateLimitBucket {
+  key             String   @id
+  count           Int      @default(0)
+  windowStartedAt DateTime @default(now())
+  expiresAt       DateTime
+
+  @@index([expiresAt])
+}
