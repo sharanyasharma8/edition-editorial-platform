@@ -240,6 +240,20 @@ class ArticleRevisionCommandServiceIntegrationTest {
                 """, String.class, fixture.articleId())).isEqualTo("DRAFT");
     }
 
+    @Test
+    void rejectsSlugAlreadyUsedByAnotherArticlesCurrentImmutableRevision() {
+        Fixture fixture = fixture("EDITOR", "PUBLISHED", true);
+        insertAnotherArticleWithCurrentSlug(fixture, "revised-story");
+
+        assertViolation(
+                () -> service.saveDraftRevision(
+                        new VerifiedEditorialActor(fixture.userId()),
+                        command(fixture, 1, "duplicate-revision-slug", "Duplicate slug")),
+                WorkflowErrorCode.INVALID_CONTENT);
+
+        assertThat(countForArticle("ArticleRevision", fixture.articleId())).isEqualTo(1);
+    }
+
     private Fixture fixture(String role, String status, boolean assignAuthor) {
         String suffix = token();
         String userId = "usr_" + suffix;
@@ -348,6 +362,58 @@ class ArticleRevisionCommandServiceIntegrationTest {
         }
 
         return new Fixture(userId, publicationId, authorId, articleId, initialRevisionId);
+    }
+
+    private void insertAnotherArticleWithCurrentSlug(Fixture fixture, String revisionSlug) {
+        String suffix = token();
+        String articleId = "art_" + suffix;
+        String revisionId = "rev_" + suffix;
+
+        jdbc.update("""
+                INSERT INTO "Article" (
+                    "id", "slug", "title", "dek", "category", "tags", "galleryImages",
+                    "heroImage", "heroAlt", "imageCredit", "readMinutes", "featured",
+                    "status", "body", "publishedAt", "createdAt", "updatedAt",
+                    "publicationId", "authorId", "aggregateVersion", "currentRevisionId",
+                    "publishedRevisionId", "approvedRevisionId", "workflowStatus"
+                )
+                VALUES (
+                    ?, ?, 'Another live headline', 'Another deck', 'Culture', ARRAY['Culture'],
+                    '[]'::jsonb, 'https://images.example.test/other.jpg',
+                    'Another descriptive image alt', 'Another photographer', 3, false,
+                    'PUBLISHED', 'Another published body.', CURRENT_TIMESTAMP,
+                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, ?, ?, 1, ?, ?, ?, 'PUBLISHED'
+                )
+                """,
+                articleId,
+                "other-" + suffix,
+                fixture.publicationId(),
+                fixture.authorId(),
+                revisionId,
+                revisionId,
+                revisionId);
+
+        jdbc.update("""
+                INSERT INTO "ArticleRevision" (
+                    "id", "articleId", "revisionNumber", "slug", "title", "dek", "category",
+                    "tags", "body", "heroImage", "heroAlt", "imageCredit", "galleryImages",
+                    "readMinutes", "featured", "seoMetadata", "contentFormatVersion",
+                    "contentHash", "authorId", "createdByUserId", "createdByLabel"
+                )
+                VALUES (
+                    ?, ?, 1, ?, 'Another live headline', 'Another deck', 'Culture',
+                    ARRAY['Culture'], 'Another published body.',
+                    'https://images.example.test/other.jpg',
+                    'Another descriptive image alt', 'Another photographer', '[]'::jsonb,
+                    3, false, '{}'::jsonb, 1, ?, ?, ?, 'Integration fixture'
+                )
+                """,
+                revisionId,
+                articleId,
+                revisionSlug,
+                "b".repeat(64),
+                fixture.authorId(),
+                fixture.userId());
     }
 
     private SaveArticleRevisionCommand command(
