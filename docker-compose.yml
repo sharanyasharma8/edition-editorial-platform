@@ -57,10 +57,6 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:-local-compose-secret-change-before-launch-123}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       CRON_SECRET: ${CRON_SECRET:-local-cron-secret-change-before-launch}
-      DEMO_EDITOR_EMAIL: ${DEMO_EDITOR_EMAIL:-editor@edition.studio}
-      DEMO_EDITOR_PASSWORD: ${DEMO_EDITOR_PASSWORD:-edition-demo-pass}
-      DEMO_AUTHOR_EMAIL: ${DEMO_AUTHOR_EMAIL:-author@edition.studio}
-      DEMO_AUTHOR_PASSWORD: ${DEMO_AUTHOR_PASSWORD:-author-demo-pass}
       EDITION_USE_DB: "true"
       DATABASE_URL: postgresql://edition:edition_local_pw@db:5432/edition?schema=public
       REDIS_URL: redis://redis:6379
