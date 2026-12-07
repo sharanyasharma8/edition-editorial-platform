@@ -137,6 +137,68 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /internal/v1/publications/{publicationId}/articles:
+    post:
+      operationId: createDraftArticle
+      summary: Create a new immutable draft article
+      description: >
+        Server-to-server only. The actor is taken from the verified single-use
+        BFF token. Java resolves active organization/publication membership and
+        creates the article, first immutable revision, author assignment for
+        author-created work, audit event, outbox event and idempotency response
+        in one PostgreSQL transaction. Creation always produces an unpublished
+        DRAFT; publishing requires a separate review and human approval.
+      security:
+        - EditionBffServiceToken: []
+      parameters:
+        - in: path
+          name: publicationId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateArticleCommand"
+      responses:
+        "201":
+          description: A new draft aggregate and first immutable revision were created, or a prior idempotent result was returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateArticleResult"
+        "401":
+          description: Missing, invalid, expired or replayed service token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Active organization/publication membership is missing.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: The publication does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Duplicate slug or conflicting idempotency key.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: Editorial content does not satisfy the strict content format.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /internal/v1/publications/{publicationId}/articles/{articleId}/workflow:
     post:
       operationId: executeEditorialWorkflowCommand
@@ -351,6 +413,46 @@ components:
           enum: [DRAFT, REVIEW, SCHEDULED, PUBLISHED, ARCHIVED]
         publishedRevisionId:
           type: [string, "null"]
+        contentHash:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        replayed:
+          type: boolean
+    CreateArticleCommand:
+      type: object
+      additionalProperties: false
+      required: [idempotencyKey, content]
+      properties:
+        idempotencyKey:
+          type: string
+          minLength: 1
+          maxLength: 160
+        content:
+          $ref: "#/components/schemas/ArticleRevisionContent"
+    CreateArticleResult:
+      type: object
+      additionalProperties: false
+      required:
+        - articleId
+        - revisionId
+        - revisionNumber
+        - aggregateVersion
+        - status
+        - contentHash
+        - replayed
+      properties:
+        articleId:
+          type: string
+        revisionId:
+          type: string
+        revisionNumber:
+          type: integer
+        aggregateVersion:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [DRAFT, REVIEW, SCHEDULED, PUBLISHED, ARCHIVED]
         contentHash:
           type: string
           pattern: "^[0-9a-f]{64}$"
