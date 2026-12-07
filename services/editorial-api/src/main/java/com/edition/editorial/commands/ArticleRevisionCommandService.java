@@ -28,8 +28,8 @@ import com.edition.editorial.workflow.WorkflowErrorCode;
 import com.edition.editorial.workflow.WorkflowRuleViolation;
 
 /**
- * Transactional draft-revision writer. It is intentionally not exposed through
- * HTTP until the Java service-authentication and Next.js BFF contracts are ready.
+ * Transactional draft-revision writer exposed only through the authenticated
+ * internal Java service boundary and server-side Next.js BFF.
  *
  * The actor is an internal verified principal, and every permission is loaded
  * from PostgreSQL. Browser-supplied role, user ID or publication permission is
@@ -98,6 +98,7 @@ public class ArticleRevisionCommandService {
         ensureSlugAvailable(command);
 
         String actorLabel = loadActorName(actor.userId());
+        AuthorSnapshot authorSnapshot = loadAuthorSnapshot(article.authorId());
         int nextRevisionNumber = nextRevisionNumber(command.articleId());
         String revisionId = "rev_" + UUID.randomUUID().toString().replace("-", "");
         long newAggregateVersion = article.aggregateVersion() + 1;
@@ -108,13 +109,14 @@ public class ArticleRevisionCommandService {
         String seoJson = writeJson(
                 command.content().seoMetadata() == null
                         ? Map.of() : new TreeMap<>(command.content().seoMetadata()));
-        String contentHash = hashRevisionContent(command.content(), galleryJson, seoJson);
+        String contentHash = hashRevisionContent(command.content(), galleryJson, seoJson, authorSnapshot);
 
         insertImmutableRevision(
                 article,
                 command,
                 actor.userId(),
                 actorLabel,
+                authorSnapshot,
                 revisionId,
                 nextRevisionNumber,
                 now,
@@ -304,6 +306,26 @@ public class ArticleRevisionCommandService {
         }
     }
 
+    private AuthorSnapshot loadAuthorSnapshot(String authorId) {
+        try {
+            return jdbc.queryForObject("""
+                    SELECT "name", "slug", "role", "bio", "avatar"
+                    FROM "Author"
+                    WHERE "id" = ?
+                    """,
+                    (rs, rowNum) -> new AuthorSnapshot(
+                            rs.getString("name"),
+                            rs.getString("slug"),
+                            rs.getString("role"),
+                            rs.getString("bio"),
+                            rs.getString("avatar")),
+                    authorId);
+        } catch (EmptyResultDataAccessException exception) {
+            throw violation(WorkflowErrorCode.DATABASE_INVARIANT,
+                    "The article author profile no longer exists.");
+        }
+    }
+
     private String loadActorName(String userId) {
         try {
             return jdbc.queryForObject(
@@ -330,6 +352,7 @@ public class ArticleRevisionCommandService {
             SaveArticleRevisionCommand command,
             String userId,
             String actorLabel,
+            AuthorSnapshot authorSnapshot,
             String revisionId,
             int revisionNumber,
             Instant now,
@@ -345,11 +368,12 @@ public class ArticleRevisionCommandService {
                         "category", "tags", "body", "heroImage", "heroAlt", "imageCredit",
                         "galleryImages", "readMinutes", "featured", "seoMetadata",
                         "contentFormatVersion", "contentHash", "authorId",
+                        "authorName", "authorSlug", "authorRole", "authorBio", "authorAvatar",
                         "createdByUserId", "createdByLabel", "createdAt"
                     )
                     VALUES (
                         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?::jsonb,
-                        1, ?, ?, ?, ?, ?
+                        1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
                     )
                     """);
             statement.setString(1, revisionId);
@@ -372,9 +396,14 @@ public class ArticleRevisionCommandService {
             statement.setString(16, seoJson);
             statement.setString(17, contentHash);
             statement.setString(18, article.authorId());
-            statement.setString(19, userId);
-            statement.setString(20, actorLabel);
-            statement.setTimestamp(21, Timestamp.from(now));
+            statement.setString(19, authorSnapshot.name());
+            statement.setString(20, authorSnapshot.slug());
+            statement.setString(21, authorSnapshot.role());
+            statement.setString(22, authorSnapshot.bio());
+            statement.setString(23, authorSnapshot.avatar());
+            statement.setString(24, userId);
+            statement.setString(25, actorLabel);
+            statement.setTimestamp(26, Timestamp.from(now));
             return statement;
         });
     }
@@ -654,10 +683,16 @@ public class ArticleRevisionCommandService {
     private String hashRevisionContent(
             ArticleRevisionContent content,
             String galleryJson,
-            String seoJson) {
+            String seoJson,
+            AuthorSnapshot authorSnapshot) {
         Map<String, Object> revision = canonicalContent(content);
         revision.put("galleryJson", galleryJson);
         revision.put("seoJson", seoJson);
+        revision.put("authorName", authorSnapshot.name());
+        revision.put("authorSlug", authorSnapshot.slug());
+        revision.put("authorRole", authorSnapshot.role());
+        revision.put("authorBio", authorSnapshot.bio());
+        revision.put("authorAvatar", authorSnapshot.avatar());
         return sha256(writeJson(revision));
     }
 
@@ -706,6 +741,9 @@ public class ArticleRevisionCommandService {
 
     private WorkflowRuleViolation violation(WorkflowErrorCode code, String message) {
         return new WorkflowRuleViolation(code, message);
+    }
+
+    private record AuthorSnapshot(String name, String slug, String role, String bio, String avatar) {
     }
 
     private record Membership(PublicationRole role) {
