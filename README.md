@@ -242,8 +242,8 @@ The Java 21 / Spring Boot 4.2 service is present on the staged Edition 2.0
 branch. The original Java/Flyway foundation (V1–V7) is merged into `main`;
 PR #5 extends that foundation with V8–V9, transactional Java article creation
 and workflow commands, leased background workers, server-side session
-revocation and a public immutable reader API. **PR #5 is still a draft and
-must not be treated as merged or deployed.**
+revocation and a public immutable reader API. **PR #5 is open and ready for
+review, but is not merged or deployed.**
 
 The branch now contains:
 
@@ -286,13 +286,21 @@ Studio paths on the current Render Free demo.
 
 ### CI evidence and migration boundary
 
-Java CI run [47847773303](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47847773303)
-passed the PostgreSQL-enabled Maven phase with **81 tests, zero failures,
+Java CI run [47850550360](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47850550360)
+passed the PostgreSQL-enabled Maven phase with **83 tests, zero failures,
 zero errors and zero skips**. It includes clean PostgreSQL V1–V9 migration,
 the populated synthetic legacy upgrade, create/revision/workflow transactions,
-scheduler/outbox integration, immutable reader queries and service-token
-verification. The web pipeline for the latest PR head is tracked separately
-and must pass before PR #5 is ready to merge.
+scheduler/outbox integration, public reader service/HTTP tests and
+service-token verification.
+
+Full web CI run [47850550136](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47850550136)
+passed web quality/production build, Storybook, Compose integration, AI
+contracts, Render Blueprint, PostgreSQL browser E2E (**9/9**) and Lighthouse
+(**12 samples**). All Lighthouse samples scored 100 Performance, Best
+Practices and SEO; homepage Accessibility was 98 and article Accessibility
+was 100. The PR-specific live Render smoke was skipped; the merged-main
+public health plus THE EDIT/FORM smoke remains separately verified.
+
 
 **Migration evidence is synthetic, not production-data evidence.** No real
 populated Prisma database has been baselined or migrated, no real
