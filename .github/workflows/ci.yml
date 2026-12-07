@@ -22,6 +22,7 @@ jobs:
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
       SESSION_SECRET: ci-only-session-secret-please-never-use-in-production-0123456789
       DATABASE_URL: postgresql://edition:ci_only_password@127.0.0.1:5432/edition?schema=public
+      DIRECT_URL: postgresql://edition:ci_only_password@127.0.0.1:5432/edition?schema=public
       EDITION_USE_DB: "false"
       AI_PROVIDER: demo
     steps:
