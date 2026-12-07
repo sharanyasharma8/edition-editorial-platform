@@ -138,5 +138,20 @@ class FlywayCleanDatabaseTest {
         Integer seededRevisionCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM public.\"ArticleRevision\"", Integer.class);
         assertThat(seededRevisionCount).isZero();
+
+        jdbcTemplate.update("""
+                INSERT INTO public."Publication" (
+                    "id", "slug", "name", "organizationId"
+                ) VALUES (
+                    'publication_created_after_v8', 'created-after-v8',
+                    'Publication Created After V8', 'org_legacy_edition'
+                )
+                """);
+        Long newPublicationEpoch = jdbcTemplate.queryForObject("""
+                SELECT "epoch"
+                FROM public."PublicationCacheEpoch"
+                WHERE "publicationId" = 'publication_created_after_v8'
+                """, Long.class);
+        assertThat(newPublicationEpoch).isZero();
     }
 }
