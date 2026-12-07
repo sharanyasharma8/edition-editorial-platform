@@ -67,8 +67,8 @@ class FlywayCleanDatabaseTest {
                 FROM information_schema.tables
                 WHERE table_schema = 'public'
                   AND table_name IN (
-                    'Organization', 'PublicationMembership', 'PublicationInvitation',
-                    'UserSession', 'ArticleRevision', 'ArticleRevisionApproval',
+                    'Organization', 'OrganizationMembership', 'PublicationMembership',
+                    'PublicationInvitation', 'UserSession', 'ArticleRevision', 'ArticleRevisionApproval',
                     'ScheduledPublicationJob', 'TransactionalOutbox',
                     'OutboxConsumerReceipt', 'EditorialAuditEvent', 'CommandIdempotency'
                   )
