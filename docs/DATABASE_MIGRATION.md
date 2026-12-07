@@ -113,25 +113,28 @@ A baseline against an unknown schema is a stop condition. Do not drop tables, re
 
 ## Current implementation boundary
 
-Implemented and CI-tested:
-- V1–V7 Flyway SQL for clean install and the synthetic populated upgrade fixture;
-- legacy-compatible immutable revision snapshot and explicit migration provenance;
-- V7 service-request nonce storage for signed BFF token replay protection;
-- memberships, author assignments and publication membership constraints;
-- workflow/read-projection separation;
-- durable scheduler, transactional outbox, audit and idempotency table structures;
-- PostgreSQL revision-save command service with optimistic versioning, idempotency, membership/assignment checks, immutable revision insertion, audit and outbox transaction;
+Implemented and verified on the Edition 2.0 PR branch:
+- Flyway V1–V9 clean-install and populated synthetic legacy upgrade coverage;
+- legacy-compatible immutable revision snapshots, migration provenance and frozen author/byline snapshots;
+- V7 one-use service-token nonce storage and membership/assignment constraints;
+- V8 publication cache epochs, including the trigger for new publications;
+- V9 author/byline backfill using the current legacy Author profile and immutable snapshot constraints;
+- Java create-draft, draft-revision and editorial workflow commands with transaction, optimistic version, authorization and idempotency checks;
+- explicit approval evidence, audit and outbox writes;
+- opt-in leased scheduler and idempotent publication cache-epoch outbox worker;
+- opt-in Next.js session IDs, same-user re-login rotation, per-request revocation checks and logout revocation;
+- public Java reader list/detail queries through the exact published revision pointer, including author snapshots and publication epoch;
+- disabled-by-default Next.js Java reader adapter and OpenAPI contract;
 - read-only SHA-256 reconciliation tooling.
 
-Not implemented or not yet externally verified:
-- a real populated Prisma database baseline and data migration;
-- real source/target row-count and SHA-256 reconciliation;
-- production backup restore or migration interruption rehearsal;
-- session revocation integration and complete migration of the existing editor routes to the new Java command path;
-- Java create/publish/approve/schedule APIs and a PostgreSQL scheduler/outbox worker;
-- reader GraphQL/cache migration to published revision pointers;
-- Prisma write-path and migration retirement;
-- deployed/loaded/security-reviewed Java service.
+Not yet implemented or externally verified:
+- baseline and migration against a real populated Prisma database, including full row-count/hash/media comparison;
+- proven database backup restore and migration interruption/recovery rehearsal;
+- deployed Java service and operational monitoring/alerting for workers and reader endpoints;
+- wiring Java command BFF clients into current CMS routes and proving complete editor parity, including media/contributor management, validation, CSRF/origin and rate limits;
+- enabling the Java reader in the deployed application and proving GraphQL/search/article/sitemap/cache-epoch parity;
+- single-writer Prisma retirement and reader/writer cutover;
+- production load, security, privacy and accessibility review.
 
 ## Rollback and recovery
 
