@@ -3,7 +3,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import type { SessionUser, UserRole } from "@/lib/types";
-import { isDemoAuthenticationAllowed, shouldEnableDatabaseSessionRevocation } from "@/lib/auth-policy";
+import { isDemoAuthenticationAllowed, isSessionRevocationEnabled } from "@/lib/auth-policy";
 
 const COOKIE = "edition_session";
 const DEV_SECRET = "local-edition-development-secret-change-before-deployment";
