@@ -23,7 +23,7 @@ import tools.jackson.databind.ObjectMapper;
 public class PublishedArticleQueryService {
 
     private static final int DEFAULT_LIMIT = 24;
-    private static final int MAX_LIMIT = 48;
+    private static final int MAX_LIMIT = 200;
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
