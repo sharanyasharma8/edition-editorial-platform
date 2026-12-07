@@ -89,8 +89,9 @@ class PublishedArticleQueryServiceIntegrationTest {
                 publicationId,
                 publicationSlug);
         jdbc.update("""
-                INSERT INTO "PublicationCacheEpoch" ("publicationId", "epoch")
-                VALUES (?, 5)
+                UPDATE "PublicationCacheEpoch"
+                SET "epoch" = 5
+                WHERE "publicationId" = ?
                 """,
                 publicationId);
         jdbc.update("""
