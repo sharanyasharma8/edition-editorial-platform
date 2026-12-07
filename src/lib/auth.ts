@@ -3,6 +3,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import type { SessionUser, UserRole } from "@/lib/types";
+import { isDemoAuthenticationAllowed } from "@/lib/auth-policy";
 
 const COOKIE = "edition_session";
 const DEV_SECRET = "local-edition-development-secret-change-before-deployment";
@@ -52,7 +53,7 @@ export async function authenticateCredentials(email: string, password: string): 
 
   // Demo identities are development-only. A production process must use the
   // database-backed account path above; there is no production demo-auth switch.
-  if (process.env.NODE_ENV === "production") return null;
+  if (!isDemoAuthenticationAllowed()) return null;
 
   const accounts = [
     {
