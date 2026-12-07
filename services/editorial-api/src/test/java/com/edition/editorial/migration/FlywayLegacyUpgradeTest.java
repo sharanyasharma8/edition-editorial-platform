@@ -188,7 +188,7 @@ class FlywayLegacyUpgradeTest {
                     """ )).isEqualTo(10);
 
             assertThat(queryLong(jdbc, schema,
-                    "SELECT COUNT(*) FROM \\"RateLimitBucket\\"")).isZero();
+                    "SELECT COUNT(*) FROM \"RateLimitBucket\"")).isZero();
 
             // No reliable legacy Author-profile-to-User identity mapping exists.
             // Ownership must be assigned explicitly; migration does not guess.
