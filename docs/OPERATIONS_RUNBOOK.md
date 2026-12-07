@@ -53,7 +53,7 @@ export EDITION_DATABASE_PASSWORD=local-compose-password
 mvn -B -ntp -f services/editorial-api/pom.xml -Dedition.postgres.integration=true verify
 ```
 
-The Java service exposes only operational HTTP endpoints. An internal PostgreSQL draft-revision command service and workflow policy exist and are integration-tested, but Next.js does not call them and no editorial command endpoint is exposed. Prisma remains the sole active application writer. Do not enable Flyway on a populated application database without following the migration guide.
+The Java service exposes operational endpoints plus one private BFF-authenticated revision-save command at `POST /internal/v1/publications/{publicationId}/articles/{articleId}/revisions`. The Next.js server-only helper exists but existing CMS routes do not call it. Java checks one-use signed service tokens and rechecks membership/assignment in PostgreSQL. Prisma remains the sole active application writer. Do not enable Flyway on a populated application database without following the migration guide.
 
 ## Readiness and liveness
 
