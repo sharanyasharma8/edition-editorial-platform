@@ -1,6 +1,6 @@
 # Database migration and reconciliation guide
 
-**Current stage:** Flyway V1–V9 are implemented and covered by PostgreSQL CI clean-install and populated synthetic-fixture tests. No real deployed Prisma database has been baselined, modified, reconciled or cut over.
+**Current stage:** Flyway V1–V10 are implemented and covered by PostgreSQL CI clean-install and populated synthetic-fixture tests. No real deployed Prisma database has been baselined, modified, reconciled or cut over.
 
 ## Legacy schema inventory
 
@@ -60,7 +60,7 @@ mvn -B -ntp -f services/editorial-api/pom.xml \
   -Dedition.postgres.integration=true verify
 ```
 
-The opt-in run applies Flyway V1–V9 to a clean `public` schema and verifies the legacy tables, TEXT identifiers, revision metadata fields, tenant/delivery tables, deferred revision-pointer constraints, assignment-membership foreign key and `workflowStatus` column.
+The opt-in run applies Flyway V1–V10 to a clean `public` schema and verifies the legacy tables, TEXT identifiers, revision metadata fields, tenant/delivery tables, deferred revision-pointer constraints, assignment-membership foreign key and `workflowStatus` column.
 
 The same PostgreSQL job runs a separate populated-fixture upgrade test: it creates an isolated schema, applies V1, inserts representative legacy rows for two publications, editor and author identities, published and scheduled articles, a partial old version and media metadata, then applies V2–V9. It verifies preserved identifiers/content/relationships, explicit published-revision provenance, no inferred author publication membership, no fabricated historic audit/outbox rows, no auto-created schedule job, and append-only revision history. This is a synthetic migration test, not a production-data rehearsal.
 
@@ -114,7 +114,7 @@ A baseline against an unknown schema is a stop condition. Do not drop tables, re
 ## Current implementation boundary
 
 Implemented and merged into `main` through PR #5, with PostgreSQL CI verification:
-- Flyway V1–V9 clean-install and populated synthetic legacy upgrade coverage;
+- Flyway V1–V10 clean-install and populated synthetic legacy upgrade coverage;
 - legacy-compatible immutable revision snapshots, migration provenance and frozen author/byline snapshots;
 - V7 one-use service-token nonce storage and membership/assignment constraints;
 - V8 publication cache epochs, including the trigger for new publications;
@@ -151,7 +151,7 @@ No production row counts, data hashes, baseline operation, restore duration or c
 
 `V7__add_single_use_service_request_nonces.sql` creates `ServiceRequestNonce(jti, expiresAt, createdAt)`. It contains no bearer token or signature. The Java internal-authentication filter inserts a verified service-token `jti` with its expiry before invoking the controller; a duplicate key is rejected as a replay. Expired rows are removed during authenticated internal requests, and the expiry index supports cleanup.
 
-The clean PostgreSQL test and populated V1-to-latest fixture include V1–V9. V8 seeds one cache-epoch row per legacy publication; V9 backfills required byline snapshots for the synthetic legacy ArticleRevision rows. The backfill is explicitly documented as reconstruction from the current Author row, not exact historic byline evidence. This verifies schema creation and the one-time replay table's availability. It is not a production token-throughput or race/load test.
+The clean PostgreSQL test and populated V1-to-latest fixture include V1–V10. V8 seeds one cache-epoch row per legacy publication; V9 backfills required byline snapshots for the synthetic legacy ArticleRevision rows. The backfill is explicitly documented as reconstruction from the current Author row, not exact historic byline evidence. This verifies schema creation and the one-time replay table's availability. It is not a production token-throughput or race/load test.
 
 
 ## V8 — durable publication cache epoch
@@ -190,7 +190,7 @@ revision content plus its author snapshot. The list response includes
 returned in place of the published pointer. The Next.js server-only reader
 adapter and GraphQL repository switch are behind
 `EDITION_JAVA_READER_ENABLED=false` by default. Enabling it requires
-`EDITION_USE_DB=true`, the deployed Java API and completed Flyway V1–V9
+`EDITION_USE_DB=true`, the deployed Java API and completed Flyway V1–V10
 adoption. There is no automatic fallback to Prisma after the Java reader flag
 is enabled; read errors fail closed. The Render Free demo remains on the
 existing read path.
