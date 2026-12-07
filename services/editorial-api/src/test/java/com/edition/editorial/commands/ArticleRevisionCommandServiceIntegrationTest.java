@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.assertj.core.api.ThrowableAssert;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -405,7 +406,7 @@ class ArticleRevisionCommandServiceIntegrationTest {
                 userId);
     }
 
-    private void assertViolation(Runnable operation, WorkflowErrorCode code) {
+    private void assertViolation(ThrowableAssert.ThrowingCallable operation, WorkflowErrorCode code) {
         assertThatThrownBy(operation)
                 .isInstanceOf(WorkflowRuleViolation.class)
                 .satisfies(error -> assertThat(
