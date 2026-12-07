@@ -263,8 +263,6 @@ ALTER TABLE "Article"
         ),
     ADD CONSTRAINT "Article_aggregateVersion_check" CHECK ("aggregateVersion" > 0);
 
-CREATE TYPE "RevisionDecision" AS ENUM ('APPROVED', 'REJECTED', 'CHANGES_REQUESTED');
-CREATE TYPE "ApprovalSource" AS ENUM ('HUMAN', 'LEGACY_PUBLISHED_STATE');
 
 CREATE TABLE "ArticleRevisionApproval" (
     "id" TEXT NOT NULL,
@@ -353,9 +351,6 @@ ALTER TABLE "MediaAsset"
 CREATE INDEX "MediaAsset_publication_createdAt_idx"
     ON "MediaAsset"("publicationId", "createdAt" DESC);
 
-CREATE TYPE "ScheduledJobStatus" AS ENUM (
-    'READY', 'LEASED', 'RETRY', 'PUBLISHED', 'DEAD_LETTER', 'CANCELLED', 'REQUIRES_REVIEW'
-);
 
 CREATE TABLE "ScheduledPublicationJob" (
     "id" TEXT NOT NULL,
@@ -413,7 +408,6 @@ CREATE INDEX "ScheduledPublicationJob_expired_lease_idx"
     ON "ScheduledPublicationJob"("leaseExpiresAt")
     WHERE "status" = 'LEASED';
 
-CREATE TYPE "OutboxStatus" AS ENUM ('PENDING', 'LEASED', 'DELIVERED', 'DEAD_LETTER');
 
 CREATE TABLE "TransactionalOutbox" (
     "id" TEXT NOT NULL,
