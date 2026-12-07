@@ -4,6 +4,7 @@
 -- Legacy scheduled rows are therefore not auto-enqueued or assigned a scheduled revision.
 -- Java must require explicit re-approval and an IANA timezone before it schedules them.
 
+CREATE TYPE "OrganizationRole" AS ENUM ('OWNER', 'ADMIN', 'MEMBER');
 CREATE TYPE "PublicationRole" AS ENUM ('AUTHOR', 'EDITOR', 'ADMIN');
 CREATE TYPE "MembershipStatus" AS ENUM ('ACTIVE', 'INVITED', 'SUSPENDED');
 CREATE TYPE "RevisionDecision" AS ENUM ('APPROVED', 'REJECTED', 'CHANGES_REQUESTED');
@@ -28,7 +29,11 @@ VALUES ('org_legacy_edition', 'edition-legacy', 'EDITION Legacy Organization');
 
 ALTER TABLE "Publication"
     ADD COLUMN "organizationId" TEXT,
-    ADD COLUMN "timeZone" VARCHAR(64) NOT NULL DEFAULT 'UTC';
+    ADD COLUMN "timeZone" VARCHAR(64) NOT NULL DEFAULT 'UTC',
+    ADD COLUMN "timeZoneConfirmedAt" TIMESTAMPTZ;
+
+-- UTC is only a safe migration placeholder. NULL confirmation explicitly prevents
+-- the Java scheduler from assuming this is the publication's intended local zone.
 
 UPDATE "Publication"
 SET "organizationId" = 'org_legacy_edition'
@@ -44,6 +49,42 @@ ALTER TABLE "Publication"
 
 CREATE UNIQUE INDEX "Publication_organizationId_id_key"
     ON "Publication"("organizationId", "id");
+
+CREATE TABLE "OrganizationMembership" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "role" "OrganizationRole" NOT NULL DEFAULT 'MEMBER',
+    "status" "MembershipStatus" NOT NULL DEFAULT 'ACTIVE',
+    "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "OrganizationMembership_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "OrganizationMembership_org_user_key" UNIQUE ("organizationId", "userId"),
+    CONSTRAINT "OrganizationMembership_organization_fkey"
+        FOREIGN KEY ("organizationId") REFERENCES "Organization"("id")
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "OrganizationMembership_user_fkey"
+        FOREIGN KEY ("userId") REFERENCES "User"("id")
+        ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- A legacy ADMIN maps to an organization ADMIN. AUTHOR and EDITOR become generic
+-- organization members; their precise rights are preserved in per-publication rows.
+INSERT INTO "OrganizationMembership" (
+    "id", "organizationId", "userId", "role", "status"
+)
+SELECT
+    'orgmem_legacy_' || md5(u."id" || ':' || o."id"),
+    o."id",
+    u."id",
+    CASE WHEN u."role" = 'ADMIN' THEN 'ADMIN'::"OrganizationRole"
+         ELSE 'MEMBER'::"OrganizationRole" END,
+    'ACTIVE'
+FROM "User" u
+CROSS JOIN "Organization" o;
+
+CREATE INDEX "OrganizationMembership_user_status_idx"
+    ON "OrganizationMembership"("userId", "status");
 
 CREATE TABLE "PublicationMembership" (
     "id" TEXT NOT NULL,
@@ -322,6 +363,17 @@ $$;
 CREATE TRIGGER "ArticleRevision_immutable_trigger"
     BEFORE UPDATE OR DELETE ON "ArticleRevision"
     FOR EACH ROW EXECUTE FUNCTION "reject_article_revision_mutation"();
+
+CREATE FUNCTION "reject_legacy_article_version_mutation"() RETURNS trigger
+LANGUAGE plpgsql AS $
+BEGIN
+    RAISE EXCEPTION 'Legacy article-version snapshots are immutable.'
+        USING ERRCODE = '55000';
+END;
+$;
+CREATE TRIGGER "ArticleVersion_append_only_trigger"
+    BEFORE UPDATE OR DELETE ON "ArticleVersion"
+    FOR EACH ROW EXECUTE FUNCTION "reject_legacy_article_version_mutation"();
 
 CREATE FUNCTION "reject_revision_approval_mutation"() RETURNS trigger
 LANGUAGE plpgsql AS $$
