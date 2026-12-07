@@ -254,6 +254,7 @@ jobs:
           abort "Neon database URL must be configured as a private sync value" unless
             env.dig("DATABASE_URL", "sync") == false
           abort "Database mode must be enabled" unless env.dig("EDITION_USE_DB", "value") == "true"
+          abort "Seed-only read fallback must be enabled for static builds" unless env.dig("EDITION_BUILD_READ_SEED", "value") == "true"
           abort "Local JSON demo mode must be disabled" unless env.dig("RENDER_FREE_DEMO", "value") == "false"
           abort "Demo credential authentication must be disabled" unless env.dig("ENABLE_DEMO_AUTH", "value") == "false"
           abort "Redis and AI sidecar must not be provisioned for this profile" unless
