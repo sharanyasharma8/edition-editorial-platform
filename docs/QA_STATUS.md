@@ -2,7 +2,7 @@
 
 **Snapshot date:** 7 December 2026  
 **Default/release branch:** `main`  
-**Current main commit:** `803902a4d1dd92af8ea17ec1e64c72e869cc23ea`  
+**Functional merge commit (verified 8/8):** `803902a4d1dd92af8ea17ec1e64c72e869cc23ea`  
 **Merged deployment PR:** [#3 — Prepare EDITION for Render Free](https://github.com/sharanyasharma8/edition-editorial-platform/pull/3)  
 **Merged Java foundation PR:** [#4 — Java/Flyway migration foundation](https://github.com/sharanyasharma8/edition-editorial-platform/pull/4)
 
