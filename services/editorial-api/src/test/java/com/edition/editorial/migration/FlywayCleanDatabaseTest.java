@@ -43,10 +43,10 @@ class FlywayCleanDatabaseTest {
         Integer successfulMigrations = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                 FROM public.flyway_schema_history
-                WHERE success = TRUE AND version IN ('1', '2', '3', '4', '5', '6', '7', '8', '9', '10')
+                WHERE success = TRUE AND version IN ('1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11')
                 """, Integer.class);
 
-        assertThat(successfulMigrations).isEqualTo(10);
+        assertThat(successfulMigrations).isEqualTo(11);
 
         Integer rateLimitBucketTable = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
@@ -55,6 +55,15 @@ class FlywayCleanDatabaseTest {
                   AND table_name = 'RateLimitBucket'
                 """, Integer.class);
         assertThat(rateLimitBucketTable).isEqualTo(1);
+
+        String mediaByteStorageType = jdbcTemplate.queryForObject("""
+                SELECT data_type
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'MediaAsset'
+                  AND column_name = 'data'
+                """, String.class);
+        assertThat(mediaByteStorageType).isEqualTo("bytea");
 
         Integer fullRevisionColumns = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
