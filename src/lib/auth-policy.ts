@@ -12,22 +12,6 @@ export function isDemoAuthenticationAllowed(
   return renderFreeDemo === "true" && enableDemoAuth === "true";
 }
 
-/**
- * Server-side session revocation is intentionally opt-in during the writer
- * migration. It is safe to enable only when PostgreSQL is the active session
- * store; the Render Free JSON demo must keep using its stateless demo session.
- */
-export function shouldEnableDatabaseSessionRevocation(
-  enabled = process.env.EDITION_SESSION_REVOCATION_ENABLED,
-  databaseEnabled = process.env.EDITION_USE_DB,
-): boolean {
-  if (enabled !== "true") return false;
-  if (databaseEnabled !== "true") {
-    throw new Error("Database session revocation requires EDITION_USE_DB=true.");
-  }
-  return true;
-}
-
 export function isSessionRevocationEnabled(
   enabled = process.env.EDITION_SESSION_REVOCATION_ENABLED,
   databaseEnabled = process.env.EDITION_USE_DB,
