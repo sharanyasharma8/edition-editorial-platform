@@ -127,7 +127,7 @@ class EditorialWorkflowCommandServiceIntegrationTest {
     void schedulingCreatesDurableJobForExactApprovedRevision() {
         Fixture fixture = fixture("EDITOR", "REVIEW", false);
         approveCurrentRevision(fixture);
-        Instant scheduledAt = Instant.now().plusSeconds(86_400);
+        Instant scheduledAt = Instant.now().plusSeconds(86_400).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
 
         WorkflowCommandResult result = execute(
                 fixture, EditorialAction.SCHEDULE, "schedule-1", scheduledAt, null);
