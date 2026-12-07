@@ -62,12 +62,13 @@ No phase may route some article writes to Java and other article writes to Prism
 
 Implemented in the foundation branch and CI-verified:
 - separate Java 21 / Spring Boot 4.2 service with operational liveness/info and Actuator probes;
-- Flyway V1–V8, preserving legacy TEXT identifiers, plus clean PostgreSQL and populated synthetic legacy upgrade tests;
+- Flyway V1–V9, preserving legacy TEXT identifiers, plus clean PostgreSQL and populated synthetic legacy upgrade tests;
 - Prisma reconciliation tooling using a Repeatable Read snapshot (not yet run against real production data);
 - publication-scoped membership and explicit contributor-assignment schema;
 - immutable article-revision model and a PostgreSQL draft-revision command with content hash, optimistic aggregate version, idempotency, authorization locking, schedule cancellation, audit/outbox writes and published-reader projection preservation;
 - pure workflow policy, DST-safe publication-time resolution and strict content validation;
-- private revision-save and editorial-workflow HTTP endpoints protected by short-lived HS256 BFF tokens and one-use PostgreSQL JTI replay protection;
+- private create-draft, revision-save and editorial-workflow HTTP endpoints protected by short-lived HS256 BFF tokens and one-use PostgreSQL JTI replay protection;
+- public Java list/detail reader endpoints joined through `publishedRevisionId`, returning immutable revision and author snapshots plus publication cache epochs;
 - database-backed workflow commands for submit/review, approve/reject, publish, schedule/cancel, unpublish, archive and restore, with human approval evidence, optimistic versions, idempotency, audit and outbox events;
 - an opt-in scheduled-publication worker with leases and exact-revision approval checks, plus an idempotent outbox consumer that advances durable publication cache epochs;
 - opt-in Next.js database-session revocation using the `UserSession` schema (enabled only with `EDITION_USE_DB=true` and Flyway V2 adopted);
@@ -78,7 +79,7 @@ Still outstanding before Java can become authoritative:
 - automatic browser session rotation/refresh and a verified server-side revocation rollout on an actual Flyway-adopted database;
 - remaining domain command parity for contributor/media lifecycle, publication timezone administration and any workflow operations not covered by the current create/revision/review/publish/schedule commands;
 - hardening scheduler/outbox crash recovery, concurrency, expired leases, backlog handling, dead-letter replay and cache-consumer operations with broader failure-injection tests;
-- Java reader/query APIs and migration of GraphQL, search, sitemap and public pages to exact immutable published revisions; the cache epoch must become the real reader/cache invalidation cursor;
+- full Java reader/query adoption by the public application: the Java endpoints and a disabled-by-default Next.js BFF/GraphQL adapter now exist, but the real deployment must consume publication cache epochs and prove GraphQL, search, sitemap and public-page parity before enabling the flag;
 - reconciliation and backup/restore/rollback rehearsal against a real populated Prisma database;
 - deployed Java runtime, load/security/privacy/accessibility review, and one controlled single-writer cutover followed by Prisma writer/migration retirement.
 
@@ -94,3 +95,11 @@ The workers default to disabled and the active Next.js/Prisma paths remain
 unchanged. The session revocation path is also opt-in and requires the
 Flyway-created `UserSession` table. These additions do not authorize a partial
 writer cutover or dual writes.
+
+
+The Java reader rollout switch is `EDITION_JAVA_READER_ENABLED`, default
+false. Its activation is separate from Java command availability and requires
+`EDITION_USE_DB=true`, Flyway V1–V9 adoption, deployed Java reader health,
+cache invalidation parity and verified public-query behavior. An enabled Java
+reader never falls back silently to Prisma. The current Render Free demo
+does not enable this flag.
