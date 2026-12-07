@@ -283,9 +283,10 @@ class FlywayLegacyUpgradeTest {
     }
 
     private long queryLong(JdbcTemplate jdbc, String schema, String sql) {
+        char quote = '"';
         String qualifiedSql = sql
-                .replace("FROM \\"", "FROM \\"" + schema + "\\".\\"")
-                .replace("JOIN \\"", "JOIN \\"" + schema + "\\".\\"");
+                .replace("FROM " + quote, "FROM " + quote + schema + quote + "." + quote)
+                .replace("JOIN " + quote, "JOIN " + quote + schema + quote + "." + quote);
         return jdbc.queryForObject(qualifiedSql, Long.class);
     }
 
