@@ -26,7 +26,7 @@ class InternalServiceTokenVerifierTest {
     @Test
     void acceptsAValidShortLivedBffToken() throws Exception {
         InternalServiceTokenVerifier verifier = verifier();
-        Instant now = Instant.now();
+        Instant now = Instant.ofEpochSecond(Instant.now().getEpochSecond());
         String token = token(claims(now, now.plusSeconds(45)), SECRET);
 
         VerifiedServiceToken verified = verifier.verify(token);
