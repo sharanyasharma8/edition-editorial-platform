@@ -7,6 +7,8 @@
 CREATE TYPE "OrganizationRole" AS ENUM ('OWNER', 'ADMIN', 'MEMBER');
 CREATE TYPE "PublicationRole" AS ENUM ('AUTHOR', 'EDITOR', 'ADMIN');
 CREATE TYPE "MembershipStatus" AS ENUM ('ACTIVE', 'INVITED', 'SUSPENDED');
+-- Add the lifecycle state without changing any legacy row values.
+ALTER TYPE "ArticleStatus" ADD VALUE 'ARCHIVED';
 CREATE TYPE "RevisionDecision" AS ENUM ('APPROVED', 'REJECTED', 'CHANGES_REQUESTED');
 CREATE TYPE "ApprovalSource" AS ENUM ('HUMAN', 'LEGACY_PUBLISHED_STATE');
 CREATE TYPE "ScheduledJobStatus" AS ENUM (
