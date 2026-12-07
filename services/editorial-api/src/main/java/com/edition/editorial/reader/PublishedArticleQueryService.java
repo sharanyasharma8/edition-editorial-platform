@@ -48,7 +48,19 @@ public class PublishedArticleQueryService {
             String tag,
             String query,
             Integer requestedLimit) {
+        return list(publicationSlug, category, tag, query, requestedLimit, 0);
+    }
+
+    @Transactional(readOnly = true)
+    public PublishedArticlePage list(
+            String publicationSlug,
+            String category,
+            String tag,
+            String query,
+            Integer requestedLimit,
+            Integer requestedOffset) {
         int limit = normalizeLimit(requestedLimit);
+        int offset = normalizeOffset(requestedOffset);
         String normalizedQuery = normalizeQuery(query);
 
         StringBuilder sql = new StringBuilder("""
@@ -89,9 +101,10 @@ public class PublishedArticleQueryService {
         }
         sql.append("""
                 ORDER BY r."featured" DESC, a."publishedAt" DESC, a."id" ASC
-                LIMIT ?
+                LIMIT ? OFFSET ?
                 """);
         parameters.add(limit);
+        parameters.add(offset);
 
         List<PublishedArticle> articles = jdbc.query(
                 sql.toString(),
@@ -202,6 +215,11 @@ public class PublishedArticleQueryService {
     private int normalizeLimit(Integer requested) {
         if (requested == null) return DEFAULT_LIMIT;
         return Math.min(MAX_LIMIT, Math.max(1, requested));
+    }
+
+    private int normalizeOffset(Integer requested) {
+        if (requested == null) return 0;
+        return Math.min(100_000, Math.max(0, requested));
     }
 
     private String normalizeQuery(String query) {
