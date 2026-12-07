@@ -99,6 +99,19 @@ class FlywayLegacyUpgradeTest {
                       AND "timeZone" = 'UTC'
                     """)).isEqualTo(2);
 
+            assertThat(queryLong(jdbc, schema, """
+                    SELECT COUNT(*) FROM "Publication"
+                    WHERE "timeZoneConfirmedAt" IS NULL
+                    """)).isEqualTo(2);
+
+            assertThat(queryLong(jdbc, schema, """
+                    SELECT COUNT(*) FROM "OrganizationMembership"
+                    WHERE "organizationId" = 'org_legacy_edition'
+                      AND "userId" = 'clxlegacyusereditor01'
+                      AND "role" = 'MEMBER'
+                      AND "status" = 'ACTIVE'
+                    """)).isEqualTo(1);
+
             // Legacy partial history is retained as-is, not recast as a full revision.
             assertThat(queryLong(jdbc, schema, """
                     SELECT COUNT(*) FROM "ArticleVersion"
@@ -129,6 +142,7 @@ class FlywayLegacyUpgradeTest {
                     """)).isEqualTo(2);
 
             assertRevisionCannotBeMutated(schema);
+            assertLegacyVersionCannotBeMutated(schema);
         } finally {
             dropSchema(schema);
         }
@@ -305,6 +319,24 @@ class FlywayLegacyUpgradeTest {
                 rejected = "55000".equals(exception.getSQLState());
             }
             assertThat(rejected).as("revision rows must be immutable").isTrue();
+        }
+    }
+
+    private void assertLegacyVersionCannotBeMutated(String schema) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+             Statement statement = connection.createStatement()) {
+            connection.setSchema(schema);
+            boolean rejected = false;
+            try {
+                statement.executeUpdate("""
+                        UPDATE "ArticleVersion"
+                        SET "title" = 'Attempted legacy history mutation'
+                        WHERE "id" = 'clxlegacyversion01'
+                        """);
+            } catch (SQLException exception) {
+                rejected = "55000".equals(exception.getSQLState());
+            }
+            assertThat(rejected).as("legacy revision history must be immutable").isTrue();
         }
     }
 
