@@ -10,11 +10,19 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@SpringBootTest
+@AutoConfigureMockMvc
 @ActiveProfiles("postgres-test")
 @EnabledIfSystemProperty(named = "edition.postgres.integration", matches = "true")
 @Transactional
@@ -25,6 +33,9 @@ class PublishedArticleQueryServiceIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private MockMvc mockMvc;
 
     @Test
     void readerUsesPublishedRevisionPointerAndFrozenBylineNotNewerDraft() {
@@ -64,6 +75,52 @@ class PublishedArticleQueryServiceIntegrationTest {
                 fixture.publicationSlug(), null, null, null, 48);
         assertThat(page.items()).hasSize(1);
         assertThat(page.items().getFirst().slug()).isEqualTo("approved-version");
+    }
+
+    @Test
+    void publicHttpEndpointReturnsOnlyThePublishedImmutableRevision() throws Exception {
+        Fixture fixture = fixture();
+
+        mockMvc.perform(get(
+                        "/public/v1/publications/{publicationSlug}/articles/{articleSlug}",
+                        fixture.publicationSlug(),
+                        "approved-version"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.title").value("Approved immutable headline"))
+                .andExpect(jsonPath("$.author.name").value("Byline at approval"))
+                .andExpect(jsonPath("$.status").value("PUBLISHED"));
+
+        mockMvc.perform(get(
+                        "/public/v1/publications/{publicationSlug}/articles/{articleSlug}",
+                        fixture.publicationSlug(),
+                        "scheduled-story"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void publicHttpListEndpointExposesBoundedOffsetAndCacheEpoch() throws Exception {
+        Fixture fixture = fixture();
+
+        mockMvc.perform(get(
+                        "/public/v1/publications/{publicationSlug}/articles",
+                        fixture.publicationSlug())
+                        .param("limit", "24")
+                        .param("offset", "0"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].slug").value("approved-version"))
+                .andExpect(jsonPath("$.publicationEpoch").value(5));
+
+        mockMvc.perform(get(
+                        "/public/v1/publications/{publicationSlug}/articles",
+                        fixture.publicationSlug())
+                        .param("limit", "24")
+                        .param("offset", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0))
+                .andExpect(jsonPath("$.publicationEpoch").value(5));
     }
 
     @Test
