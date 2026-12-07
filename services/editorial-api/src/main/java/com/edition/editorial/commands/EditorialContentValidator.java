@@ -113,7 +113,8 @@ public class EditorialContentValidator {
     private void validateImage(String value, String message) {
         required(value, 2048, message);
         if (value.startsWith("/api/media/")) {
-            if (value.contains("..") || value.contains("\\") || value.contains("?") || value.contains("#")) {
+            if (value.contains("..") || value.contains("\\") || value.contains("%")
+                    || value.contains("?") || value.contains("#")) {
                 invalid(message);
             }
             return;
