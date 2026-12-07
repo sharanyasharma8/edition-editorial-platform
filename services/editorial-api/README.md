@@ -105,13 +105,16 @@ Flyway is deliberately disabled by default (`EDITION_FLYWAY_ENABLED=false`); `ba
 No live database migration, real-data checksum report, production deployment, load test, security review or cutover is claimed by this module.
  
 
-## Internal BFF command boundary (foundation only)
+## Internal BFF command boundary
 
-The Java service now exposes one private command endpoint:
+The Java service exposes three private command endpoints:
 
-`POST /internal/v1/publications/{publicationId}/articles/{articleId}/revisions`
+- `POST /internal/v1/publications/{publicationId}/articles` — create a new draft and its first immutable revision;
+- `POST /internal/v1/publications/{publicationId}/articles/{articleId}/revisions` — save a complete immutable revision;
+- `POST /internal/v1/publications/{publicationId}/articles/{articleId}/workflow` — execute review, approval, publication, scheduling, cancellation, unpublish or archive/restore transitions.
 
-It is protected by a short-lived HS256 token from the server-side Next.js BFF:
+Each endpoint requires a short-lived HS256 token from the server-side Next.js
+BFF:
 - issuer: `edition-next-bff`;
 - audience: `edition-editorial-api`;
 - scope: `editorial:write`;
@@ -123,13 +126,21 @@ Configure the same randomly generated secret as Base64 bytes in both runtimes:
 - Next.js: `EDITION_BFF_HMAC_SECRET_BASE64`
 - Java: `EDITION_SERVICE_AUTH_SECRET_BASE64`
 
-Use at least 32 random bytes. Do not commit the key, put it in `.env.example`, or configure it on the Render Free demo. Production must use HTTPS between BFF and Java. A missing Java key fails closed with 503; an invalid/replayed token is 401.
+Use at least 32 random bytes. Do not commit the key or configure it on the
+Render Free demo. Production must use HTTPS between BFF and Java. A missing
+Java key fails closed with 503; an invalid or replayed token is 401.
 
-The Next.js server-only client is `src/lib/java-editorial-client.ts`. It calls the existing `getSession()` implementation itself; callers do not pass a browser-supplied user ID or role. The browser-facing route must still apply the existing same-origin/CSRF check and rate limit before using the helper.
+The server-only helper `src/lib/java-editorial-client.ts` issues tokens and
+calls private create/revision/workflow endpoints using the current session;
+callers do not pass browser-supplied user IDs or roles. Browser-facing routes
+must still apply same-origin/CSRF checks, rate limits and existing role/UI
+validation before invoking the helpers.
 
-The new Java endpoint is not wired into the existing CMS routes or editor UI yet. Existing Next.js/Prisma routes remain the only active product write path while command/query parity and session revocation work is completed. Do not enable both writers.
-
-
+The BFF helpers are not wired into current CMS write routes or the editor UI.
+Existing Next.js/Prisma routes remain the only active product write path until
+complete command parity, real-data reconciliation and recovery requirements
+are met. Do not enable both writers.
+ 
 ## Transactional editorial workflow commands
 
 The private BFF endpoint
