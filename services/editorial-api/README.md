@@ -71,14 +71,14 @@ mvn -B -ntp -f services/editorial-api/pom.xml \
 
 Use a disposable empty database. CI runs PostgreSQL 16 and:
 1. applies Flyway V1–V10 to a clean schema and verifies the migrated schema;
-2. creates a separate schema, applies V1, inserts representative legacy rows, applies V2–V9, and verifies the populated fixture upgrade;
+2. creates a separate schema, applies V1, inserts representative legacy rows, applies V2–V10, and verifies the populated fixture upgrade;
 3. tests draft revision persistence, exact publication projection preservation, authorization, IDOR rejection, optimistic concurrency, idempotent replay, slug uniqueness and audit/outbox transaction effects.
 
 The populated test is a synthetic fixture. It does not establish that a deployed Prisma database has been baselined or reconciled.
 
 ## Database ownership and migration safety
 
-The nine Flyway migrations are located in `src/main/resources/db/migration`:
+The ten Flyway migrations are located in `src/main/resources/db/migration`:
 - V1: clean-install schema equivalent to the effective legacy Prisma schema;
 - V2: organization/publication membership, complete revisions and pointers, approval provenance, session revocation storage, scheduling/outbox/audit/idempotency tables;
 - V3: explicit article contributor assignments;
@@ -87,9 +87,9 @@ The nine Flyway migrations are located in `src/main/resources/db/migration`:
 - V6: assignment-to-publication-membership foreign key;
 - V7: one-time service-request nonce storage for replay protection;
 - V8: durable publication cache epochs and a trigger for newly inserted publications;
-- V9: immutable author/byline snapshots on all article revisions.
+- V9: immutable author/byline snapshots on all article revisions;\n- V10: shared PostgreSQL rate-limit buckets, compatible with the Next.js BFF's no-Redis profile.
 
-V1 creates the schema on an **empty** database. For a populated Prisma database, do not run V1 DDL. Back up, preflight and explicitly baseline Flyway at version 1, then review and apply V2–V9 with the documented maintenance procedure. See [the database migration guide](../../docs/DATABASE_MIGRATION.md).
+V1 creates the schema on an **empty** database. For a populated Prisma database, do not run V1 DDL. Back up, preflight and explicitly baseline Flyway at version 1, then review and apply V2–V10 with the documented maintenance procedure. See [the database migration guide](../../docs/DATABASE_MIGRATION.md).
 
 Flyway is deliberately disabled by default (`EDITION_FLYWAY_ENABLED=false`); `baseline-on-migrate` is false and Flyway clean is disabled. The Java service must not be enabled as an editorial writer while Prisma remains active. Do not configure uncontrolled dual writes.
 
