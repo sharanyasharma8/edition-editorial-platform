@@ -33,7 +33,7 @@ class ServiceInfoControllerTest {
         mockMvc.perform(get("/v1/info"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.service").value("edition-editorial-api"))
-                .andExpect(jsonPath("$.editorialCommands").value("not-yet-enabled"));
+                .andExpect(jsonPath("$.editorialCommands").value("internal-bff-only"));
     }
 
     @Test
