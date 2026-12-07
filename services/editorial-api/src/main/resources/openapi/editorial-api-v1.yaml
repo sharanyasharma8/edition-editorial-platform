@@ -1,0 +1,55 @@
+openapi: 3.1.0
+info:
+  title: EDITION Editorial API
+  version: 0.1.0
+  description: >
+    Operational contract for the Java service bootstrap. Editorial command and
+    query endpoints are intentionally absent until the controlled ownership
+    migration and authorization parity checks are complete.
+servers:
+  - url: http://localhost:8081
+    description: Local development
+paths:
+  /v1/health:
+    get:
+      operationId: getEditorialApiLiveness
+      summary: Check Java process liveness
+      responses:
+        "200":
+          description: The process is alive. This does not assert database readiness.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, mode]
+                properties:
+                  status:
+                    type: string
+                    const: alive
+                  service:
+                    type: string
+                    const: edition-editorial-api
+                  mode:
+                    type: string
+                    const: read-only-bootstrap
+  /v1/info:
+    get:
+      operationId: getEditorialApiInfo
+      summary: Read non-sensitive service metadata
+      responses:
+        "200":
+          description: Service metadata without environment or credential values.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [service, version, editorialCommands]
+                properties:
+                  service:
+                    type: string
+                    const: edition-editorial-api
+                  version:
+                    type: string
+                  editorialCommands:
+                    type: string
+                    const: not-yet-enabled
