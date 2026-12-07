@@ -22,13 +22,18 @@ async function writeJson<T>(file: string, value: T) {
   await fs.rename(temporary, file);
 }
 
-async function prismaClient() {
+async function prismaClient(options: { allowBuildReadFallback?: boolean } = {}) {
   if (process.env.EDITION_USE_DB !== "true") {
-    const localPersistenceAllowed =
-      process.env.NODE_ENV !== "production" || process.env.RENDER_FREE_DEMO === "true";
-    if (!localPersistenceAllowed) {
+    const isDevelopment = process.env.NODE_ENV !== "production";
+    const isExplicitDemo = process.env.RENDER_FREE_DEMO === "true";
+    const isReadOnlyProductionBuild =
+      options.allowBuildReadFallback === true
+      && process.env.NODE_ENV === "production"
+      && process.env.NEXT_PHASE === "phase-production-build";
+
+    if (!isDevelopment && !isExplicitDemo && !isReadOnlyProductionBuild) {
       throw new Error(
-        "Durable PostgreSQL storage is required in production. Set EDITION_USE_DB=true and DATABASE_URL; local JSON is allowed only in development or the explicit Render demo profile.",
+        "Durable PostgreSQL storage is required in production. Set EDITION_USE_DB=true and DATABASE_URL; local JSON is allowed only in development, the explicit Render demo profile, or read-only static build generation.",
       );
     }
     return null;
@@ -43,7 +48,7 @@ async function prismaClient() {
 export async function listArticles(options: {
   brand?: BrandSlug; status?: ArticleStatus; query?: string; category?: string; tag?: string; limit?: number;
 } = {}): Promise<Article[]> {
-  const prisma = await prismaClient();
+  const prisma = await prismaClient({ allowBuildReadFallback: true });
   if (prisma) {
     try {
       const rows = await prisma.article.findMany({
@@ -90,7 +95,7 @@ export async function getArticle(brand: BrandSlug, slug: string): Promise<Articl
 }
 
 export async function getCmsArticles(): Promise<Article[]> {
-  const prisma = await prismaClient();
+  const prisma = await prismaClient({ allowBuildReadFallback: true });
   if (prisma) {
     try {
       const rows = await prisma.article.findMany({ include: { author: true, publication: true }, orderBy: { updatedAt: "desc" } });
@@ -245,7 +250,7 @@ export async function promoteScheduledArticles(): Promise<number> {
 }
 
 export async function getContributors() {
-  const prisma = await prismaClient();
+  const prisma = await prismaClient({ allowBuildReadFallback: true });
   if (prisma) {
     try {
       return await prisma.author.findMany({ orderBy: { name: "asc" } });
@@ -365,7 +370,7 @@ export async function renameEditorialTerm(input: {
 }
 
 export async function getArticleVersions(id: string): Promise<ArticleVersion[]> {
-  const prisma = await prismaClient();
+  const prisma = await prismaClient({ allowBuildReadFallback: true });
   if (prisma) {
     try {
       const rows = await prisma.articleVersion.findMany({ where: { articleId: id }, orderBy: { createdAt: "desc" } });
