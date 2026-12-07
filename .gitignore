@@ -27,3 +27,6 @@ __pycache__/
 
 # Maven build output
 **/target/
+
+# Generated from the Java OpenAPI contract during dev, typecheck and build
+src/lib/generated/editorial-api.d.ts
