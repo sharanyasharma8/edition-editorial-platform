@@ -96,7 +96,7 @@ The command-service PostgreSQL tests also exercise complete revision saves, publ
      baseline
    ```
 
-6. Confirm `flyway info` shows version 1 as the baseline and V2–V6 as pending. Then review the V2–V7 SQL and execute `flyway migrate` in the same controlled window. The Java service must still not accept external editorial commands and Prisma remains the only active writer during this step.
+6. Confirm `flyway info` shows version 1 as the baseline and V2–V7 as pending. Then review the V2–V7 SQL and execute `flyway migrate` in the same controlled window. The private revision endpoint must remain unavailable to browser/public clients and the BFF helper must remain unwired; Prisma stays the only active writer during this step.
 7. Re-run the before/after reconciliation and compare reports:
 
    ```bash
