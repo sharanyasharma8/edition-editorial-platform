@@ -2,6 +2,9 @@ package com.edition.editorial.workflow;
 
 import java.util.Objects;
 
+import org.springframework.stereotype.Component;
+
+@Component
 public final class ArticleWorkflowPolicy {
 
     public WorkflowDecision decide(WorkflowContext context, EditorialAction action) {
