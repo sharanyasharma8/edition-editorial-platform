@@ -9,6 +9,11 @@ ALTER TABLE "ArticleRevision"
     ADD COLUMN "authorBio" TEXT,
     ADD COLUMN "authorAvatar" TEXT;
 
+-- V2 made revision rows append-only. This migration adds a one-time snapshot
+-- of the current Author profile to existing revision rows, so temporarily
+-- disable only that immutability trigger inside the Flyway transaction.
+ALTER TABLE "ArticleRevision" DISABLE TRIGGER "ArticleRevision_immutable_trigger";
+
 UPDATE "ArticleRevision" r
 SET
     "authorName" = a."name",
@@ -18,6 +23,8 @@ SET
     "authorAvatar" = a."avatar"
 FROM "Author" a
 WHERE a."id" = r."authorId";
+
+ALTER TABLE "ArticleRevision" ENABLE TRIGGER "ArticleRevision_immutable_trigger";
 
 ALTER TABLE "ArticleRevision"
     ALTER COLUMN "authorName" SET NOT NULL,
