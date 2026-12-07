@@ -183,7 +183,7 @@ public class EditorialWorkflowCommandService {
         }
         if (command.action() == EditorialAction.SCHEDULE) {
             enqueueScheduledPublication(
-                    publication, articleId, command.targetRevisionId(), command.scheduledAt(),
+                    publication, article, command.targetRevisionId(), command.scheduledAt(),
                     actor.userId(), command.idempotencyKey());
         }
 
@@ -278,10 +278,10 @@ public class EditorialWorkflowCommandService {
             String articleId) {
         try {
             return jdbc.queryForObject("""
-                    SELECT "id", "organizationId", "publicationId", "authorId",
-                           "workflowStatus"::text AS "workflowStatus",
-                           "aggregateVersion", "currentRevisionId", "approvedRevisionId",
-                           "scheduledRevisionId", "publishedRevisionId"
+                    SELECT a."id", p."organizationId", a."publicationId", a."authorId",
+                           a."workflowStatus"::text AS "workflowStatus",
+                           a."aggregateVersion", a."currentRevisionId", a."approvedRevisionId",
+                           a."scheduledRevisionId", a."publishedRevisionId"
                     FROM "Article" a
                     JOIN "Publication" p ON p."id" = a."publicationId"
                     WHERE a."id" = ?
@@ -310,18 +310,17 @@ public class EditorialWorkflowCommandService {
     }
 
     private boolean hasArticleAssignment(String userId, String publicationId, String articleId) {
-        Integer assigned = jdbc.query("""
-                SELECT 1
+        return !jdbc.queryForList("""
+                SELECT "id"
                 FROM "ArticleContributorAssignment"
                 WHERE "userId" = ? AND "publicationId" = ? AND "articleId" = ?
                   AND "role" IN ('PRIMARY_AUTHOR', 'CONTRIBUTOR')
                 FOR SHARE
                 """,
-                rs -> rs.next() ? rs.getInt(1) : null,
+                String.class,
                 userId,
                 publicationId,
-                articleId);
-        return assigned != null;
+                articleId).isEmpty();
     }
 
     private void requireActorPermission(
@@ -483,7 +482,7 @@ public class EditorialWorkflowCommandService {
 
     private void enqueueScheduledPublication(
             PublicationRow publication,
-            String articleId,
+            ArticleRow article,
             String revisionId,
             Instant scheduledAt,
             String actorUserId,
@@ -515,8 +514,8 @@ public class EditorialWorkflowCommandService {
                 """,
                 "job_" + token(),
                 publication.organizationId(),
-                publicationIdForArticle(articleId),
-                articleId,
+                article.publicationId(),
+                article.id(),
                 revisionId,
                 Timestamp.from(scheduledAt),
                 publication.timeZone(),
