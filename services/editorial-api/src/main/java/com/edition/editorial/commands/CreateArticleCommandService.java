@@ -99,7 +99,7 @@ public class CreateArticleCommandService {
         String seoJson = writeJson(
                 command.content().seoMetadata() == null
                         ? Map.of() : new TreeMap<>(command.content().seoMetadata()));
-        String contentHash = hashRevisionContent(command.content(), galleryJson, seoJson);
+        String contentHash = hashRevisionContent(command.content(), galleryJson, seoJson, author);
         Instant now = Instant.now();
 
         insertArticle(
@@ -112,7 +112,7 @@ public class CreateArticleCommandService {
         insertFirstRevision(
                 articleId,
                 revisionId,
-                author.id(),
+                author,
                 actor.userId(),
                 actorName,
                 command.content(),
@@ -248,7 +248,19 @@ public class CreateArticleCommandService {
                     "SELECT \"id\" FROM \"Author\" WHERE \"slug\" = ?",
                     String.class,
                     slug);
-            return new AuthorProfile(resolvedId, slug);
+            return jdbc.queryForObject("""
+                    SELECT "id", "slug", "name", "role", "bio", "avatar"
+                    FROM "Author"
+                    WHERE "id" = ?
+                    """,
+                    (rs, rowNum) -> new AuthorProfile(
+                            rs.getString("id"),
+                            rs.getString("slug"),
+                            rs.getString("name"),
+                            rs.getString("role"),
+                            rs.getString("bio"),
+                            rs.getString("avatar")),
+                    resolvedId);
         } catch (EmptyResultDataAccessException exception) {
             throw violation(WorkflowErrorCode.DATABASE_INVARIANT,
                     "The author profile could not be created.");
@@ -332,7 +344,7 @@ public class CreateArticleCommandService {
     private void insertFirstRevision(
             String articleId,
             String revisionId,
-            String authorId,
+            AuthorProfile author,
             String actorUserId,
             String actorName,
             ArticleRevisionContent content,
@@ -346,11 +358,12 @@ public class CreateArticleCommandService {
                         "category", "tags", "body", "heroImage", "heroAlt", "imageCredit",
                         "galleryImages", "readMinutes", "featured", "seoMetadata",
                         "contentFormatVersion", "contentHash", "authorId",
+                        "authorName", "authorSlug", "authorRole", "authorBio", "authorAvatar",
                         "createdByUserId", "createdByLabel", "createdAt"
                     )
                     VALUES (
                         ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?::jsonb,
-                        1, ?, ?, ?, ?, CURRENT_TIMESTAMP
+                        1, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP
                     )
                     """);
             statement.setString(1, revisionId);
@@ -372,9 +385,14 @@ public class CreateArticleCommandService {
             statement.setBoolean(14, content.featured());
             statement.setString(15, seoJson);
             statement.setString(16, contentHash);
-            statement.setString(17, authorId);
-            statement.setString(18, actorUserId);
-            statement.setString(19, actorName);
+            statement.setString(17, author.id());
+            statement.setString(18, author.name());
+            statement.setString(19, author.slug());
+            statement.setString(20, author.role());
+            statement.setString(21, author.bio());
+            statement.setString(22, author.avatar());
+            statement.setString(23, actorUserId);
+            statement.setString(24, actorName);
             return statement;
         });
     }
@@ -603,10 +621,16 @@ public class CreateArticleCommandService {
     private String hashRevisionContent(
             ArticleRevisionContent content,
             String galleryJson,
-            String seoJson) {
+            String seoJson,
+            AuthorProfile author) {
         Map<String, Object> request = canonicalContent(content);
         request.put("galleryJson", galleryJson);
         request.put("seoJson", seoJson);
+        request.put("authorName", author.name());
+        request.put("authorSlug", author.slug());
+        request.put("authorRole", author.role());
+        request.put("authorBio", author.bio());
+        request.put("authorAvatar", author.avatar());
         return sha256(writeJson(request));
     }
 
@@ -666,6 +690,12 @@ public class CreateArticleCommandService {
     private record Publication(String id, String organizationId) {
     }
 
-    private record AuthorProfile(String id, String slug) {
+    private record AuthorProfile(
+            String id,
+            String slug,
+            String name,
+            String role,
+            String bio,
+            String avatar) {
     }
 }
