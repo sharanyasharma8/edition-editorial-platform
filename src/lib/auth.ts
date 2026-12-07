@@ -50,25 +50,26 @@ export async function authenticateCredentials(email: string, password: string): 
     return { id: account.id, email: account.email, name: account.name, role: account.role };
   }
 
-  if (process.env.NODE_ENV === "production" && process.env.ENABLE_DEMO_AUTH !== "true") return null;
-  const production = process.env.NODE_ENV === "production";
+  // Demo identities are development-only. A production process must use the
+  // database-backed account path above; there is no production demo-auth switch.
+  if (process.env.NODE_ENV === "production") return null;
+
   const accounts = [
     {
-      email: process.env.DEMO_EDITOR_EMAIL || (production ? "" : "editor@edition.studio"),
-      password: process.env.DEMO_EDITOR_PASSWORD || (production ? "" : "edition-demo-pass"),
+      email: process.env.DEMO_EDITOR_EMAIL || "editor@edition.studio",
+      password: process.env.DEMO_EDITOR_PASSWORD || "edition-demo-pass",
       id: "demo-editor",
       name: "Edition Editor",
       role: "EDITOR" as const,
     },
     {
-      email: process.env.DEMO_AUTHOR_EMAIL || (production ? "" : "author@edition.studio"),
-      password: process.env.DEMO_AUTHOR_PASSWORD || (production ? "" : "author-demo-pass"),
+      email: process.env.DEMO_AUTHOR_EMAIL || "author@edition.studio",
+      password: process.env.DEMO_AUTHOR_PASSWORD || "author-demo-pass",
       id: "demo-author",
       name: "Edition Contributor",
       role: "AUTHOR" as const,
     },
   ].filter((item) => item.email.length > 0 && item.password.length > 0);
-  // Never expose the repository's local example passwords in a production deployment.
   const account = accounts.find((item) => item.email.toLowerCase() === email.toLowerCase() && item.password === password);
   return account ? { id: account.id, email: account.email, name: account.name, role: account.role } : null;
 }
