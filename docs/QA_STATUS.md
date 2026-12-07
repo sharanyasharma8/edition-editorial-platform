@@ -204,15 +204,36 @@ PR #4 is merged, but the merge is only the tested migration foundation. The curr
 Branch: `architecture/edition-2.0-workflow-parity`  
 PR: [#5 — transactional workflow command parity](https://github.com/sharanyasharma8/edition-editorial-platform/pull/5)
 
-The branch adds database-backed Java workflow commands, a private BFF endpoint,
-Flyway V8 publication cache epochs, a leased scheduled-publication worker and
-an idempotent outbox cache-epoch consumer. PostgreSQL tests cover authorization,
+The branch adds database-backed Java workflow commands, a private BFF endpoint
+and server-only Next.js client, Flyway V8 publication cache epochs, a leased
+scheduled-publication worker, an idempotent outbox cache-epoch consumer, and
+opt-in PostgreSQL-backed Next.js session issuance, re-login rotation, request
+validation and logout revocation. PostgreSQL tests cover authorization,
 approval, exact-revision publishing, schedule creation/cancellation, archive
 and restore, idempotency, concurrency, scheduler approval checks, worker leases,
-manual-review routing, and outbox receipts/cache epoch advancement.
+manual-review routing, migration V1–V8 and outbox receipts/cache epoch advancement.
+The session-revocation policy has unit coverage for its default-off and
+PostgreSQL-only gate; the app path is exercised by the current full web CI.
 
 **Do not treat this section as a passed release report until the current PR's
 Java/PostgreSQL and full application workflows have completed successfully.**
 The workflow workers are disabled unless `EDITION_WORKERS_ENABLED=true`;
 they are not deployed or connected to current CMS routes in the Render Free
 demo. The current active product writer remains Next.js/Prisma.
+
+### Latest verified workflow evidence
+
+Java CI run [47842867227](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47842867227)
+passed the PostgreSQL-enabled Maven phase with **71 tests, zero failures,
+zero errors and zero skips**. This includes all 13 workflow-command tests,
+all 3 scheduler/outbox worker integration tests, the clean Flyway V1–V8 test
+and the populated synthetic legacy upgrade through V8. The H2 phase is a
+separate fast phase and skips the PostgreSQL-specific integration cases by
+design.
+
+The subsequent web CI run [47842867286](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47842867286)
+passed Storybook, Render Blueprint validation and AI service checks, but its
+web-quality job failed TypeScript because `src/lib/auth.ts` still referenced
+the previous session-policy helper name. That reference has been corrected
+on the branch; the rerun on the latest head is required before this PR can be
+considered green. Compose smoke was still running when this note was prepared.
