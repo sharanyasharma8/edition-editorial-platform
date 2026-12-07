@@ -1,14 +1,16 @@
 openapi: 3.1.0
 info:
   title: EDITION Editorial API
-  version: 0.1.0
+  version: 0.2.0
   description: >
-    Operational contract for the Java service bootstrap. Editorial command and
-    query endpoints are intentionally absent until the controlled ownership
-    migration and authorization parity checks are complete.
+    Java editorial command boundary. Internal command operations require a
+    single-use HS256 service token issued by the Next.js server-side BFF.
+    Browser clients must never call these routes directly or receive the
+    shared secret. Publication membership and article assignments are loaded
+    from PostgreSQL; the token carries identity only, not role permissions.
 servers:
   - url: http://localhost:8081
-    description: Local development
+    description: Local development only
 paths:
   /v1/health:
     get:
@@ -52,4 +54,247 @@ paths:
                     type: string
                   editorialCommands:
                     type: string
-                    const: not-yet-enabled
+                    const: internal-bff-only
+  /internal/v1/publications/{publicationId}/articles/{articleId}/revisions:
+    post:
+      operationId: saveDraftArticleRevision
+      summary: Save a complete immutable draft revision
+      description: >
+        Server-to-server only. Requires one short-lived (at most 60 seconds),
+        single-use HS256 service token from the configured Next.js BFF. The
+        actor is taken from the signed token subject. Organization membership,
+        publication membership and article assignment are checked from the
+        database. A browser-supplied user ID, role or organization ID is never
+        accepted. The command is idempotent and optimistic-locks the article.
+        For a published article, legacy reader-projection fields and the
+        publishedRevisionId pointer are preserved while the working revision
+        moves forward.
+      security:
+        - EditionBffServiceToken: []
+      parameters:
+        - in: path
+          name: publicationId
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: articleId
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: X-Request-ID
+          required: false
+          schema:
+            type: string
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveRevisionRequest"
+      responses:
+        "201":
+          description: A new immutable draft revision was saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevisionSaveResult"
+        "401":
+          description: Missing, invalid, expired or replayed service token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Active organization/publication membership or article assignment is missing.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: The publication or article does not exist in the requested scope.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Stale aggregate version or conflicting idempotency key.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: Editorial content does not satisfy the strict content format.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: Internal service authentication is not configured.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+components:
+  securitySchemes:
+    EditionBffServiceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        HS256 token from the Next.js server-side BFF; issuer edition-next-bff,
+        audience edition-editorial-api, editorial:write scope, unique jti,
+        exp <= 60 seconds after iat. Java consumes each jti once in PostgreSQL.
+  schemas:
+    SaveRevisionRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedAggregateVersion, idempotencyKey, content]
+      properties:
+        expectedAggregateVersion:
+          type: integer
+          format: int64
+          minimum: 1
+        idempotencyKey:
+          type: string
+          minLength: 1
+          maxLength: 160
+        content:
+          $ref: "#/components/schemas/ArticleRevisionContent"
+    ArticleRevisionContent:
+      type: object
+      additionalProperties: false
+      required:
+        - slug
+        - title
+        - dek
+        - category
+        - body
+        - heroImage
+        - heroAlt
+        - imageCredit
+        - readMinutes
+        - featured
+      properties:
+        slug:
+          type: string
+          pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          maxLength: 140
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        dek:
+          type: string
+          minLength: 1
+          maxLength: 500
+        category:
+          type: string
+          minLength: 1
+          maxLength: 100
+        tags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 60
+        body:
+          type: string
+          minLength: 1
+          maxLength: 200000
+          description: >
+            Text blocks separated by blank lines; ## headings and > quote blocks;
+            raw HTML is rejected.
+        heroImage:
+          type: string
+          maxLength: 2048
+          description: HTTPS URL or local /api/media/ reference.
+        heroAlt:
+          type: string
+          minLength: 8
+          maxLength: 250
+        imageCredit:
+          type: string
+          minLength: 3
+          maxLength: 160
+        galleryImages:
+          type: array
+          maxItems: 12
+          items:
+            $ref: "#/components/schemas/GalleryImage"
+        seoMetadata:
+          type: object
+          maxProperties: 24
+          additionalProperties:
+            oneOf:
+              - type: string
+                maxLength: 500
+              - type: number
+              - type: boolean
+        readMinutes:
+          type: integer
+          minimum: 1
+          maximum: 240
+        featured:
+          type: boolean
+    GalleryImage:
+      type: object
+      additionalProperties: false
+      required: [src, alt, credit]
+      properties:
+        src:
+          type: string
+          maxLength: 2048
+        alt:
+          type: string
+          minLength: 8
+          maxLength: 250
+        credit:
+          type: string
+          minLength: 3
+          maxLength: 160
+    RevisionSaveResult:
+      type: object
+      additionalProperties: false
+      required:
+        - articleId
+        - revisionId
+        - revisionNumber
+        - aggregateVersion
+        - status
+        - contentHash
+        - replayed
+      properties:
+        articleId:
+          type: string
+        revisionId:
+          type: string
+        revisionNumber:
+          type: integer
+        aggregateVersion:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [DRAFT, REVIEW, SCHEDULED, PUBLISHED, ARCHIVED]
+        publishedRevisionId:
+          type: [string, "null"]
+        contentHash:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        replayed:
+          type: boolean
+    ApiError:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        requestId:
+          type: [string, "null"]
