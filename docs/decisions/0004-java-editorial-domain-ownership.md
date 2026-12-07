@@ -42,7 +42,7 @@ This decision does not authorize dual writes. There must be one active writer fo
 
 The transition is:
 
-1. **Bootstrap (current):** Prisma remains the active application writer and reader. Java contains Flyway V1–V8, pure workflow/timezone/content policies, a PostgreSQL draft-revision command, database-backed draft creation and review/publish/schedule/archive workflow commands, internal BFF endpoints and server-only clients, and opt-in PostgreSQL scheduler/outbox workers. The server-only Next.js helper and workflow endpoint are not wired into current CMS routes; Java is not the active product writer or reader.
+1. **Bootstrap (current):** Prisma remains the active application writer and reader. The staged Java branch contains Flyway V1–V9, create-draft/revision/workflow commands, private BFF endpoints and server-only clients, public immutable reader endpoints, opt-in PostgreSQL scheduler/outbox workers and opt-in database session revocation. The existing CMS write routes remain on Prisma; the Java reader flag remains disabled. Java is not yet the active product writer or deployed reader.
 2. **Schema adoption:** establish Flyway history without changing live records; reconcile the current schema and data.
 3. **Domain parity:** implement and test the complete Java command model, publication-scoped authorization, revision snapshots and API contracts. Use read-only comparisons against existing behavior; do not shadow-write.
 4. **Cutover:** route all CMS commands and scheduled work through Java in one controlled release. Disable the corresponding Prisma write paths and stop Prisma migration deployment in the same release.
@@ -56,11 +56,11 @@ No phase may route some article writes to Java and other article writes to Prism
 - Existing Next.js pages, GraphQL client surface, routes and brand identities remain in place.
 - The current Prisma implementation is a transitional legacy adapter, not the target business-logic owner.
 - The existing schema does not yet meet the target revision, tenant, outbox, audit and scheduler invariants. New migrations must be additive/expand-first and must preserve legacy identifiers and relationships.
-- Existing stateless JWT sessions do not provide server-side revocation by default. An opt-in `EDITION_SESSION_REVOCATION_ENABLED=true` path now stores random session IDs in the Flyway `UserSession` table, checks them on each authenticated request and revokes them on logout. It requires `EDITION_USE_DB=true` and Flyway V2 to have been explicitly adopted; it remains off in the Render Free demo. Automatic session rotation and refresh are not yet implemented. The private Java service-token boundary validates issuer, audience, scope, expiry and one-use JTI.
+- Existing stateless JWT sessions do not provide server-side revocation by default. An opt-in `EDITION_SESSION_REVOCATION_ENABLED=true` path now stores random session IDs in the Flyway `UserSession` table, checks them on each authenticated request and revokes them on logout. It requires `EDITION_USE_DB=true` and Flyway V2 to have been explicitly adopted; it remains off in the Render Free demo. Same-user re-login revokes and replaces the prior browser session. Sliding-expiry refresh and periodic session rotation are not implemented. The private Java service-token boundary validates issuer, audience, scope, expiry and one-use JTI.
 
 ## Current implementation status
 
-Implemented in the foundation branch and CI-verified:
+Implemented in the merged foundation plus PR #5 branch (the latest Java/PostgreSQL CI run is verified):
 - separate Java 21 / Spring Boot 4.2 service with operational liveness/info and Actuator probes;
 - Flyway V1–V9, preserving legacy TEXT identifiers, plus clean PostgreSQL and populated synthetic legacy upgrade tests;
 - Prisma reconciliation tooling using a Repeatable Read snapshot (not yet run against real production data);
@@ -71,19 +71,21 @@ Implemented in the foundation branch and CI-verified:
 - public Java list/detail reader endpoints joined through `publishedRevisionId`, returning immutable revision and author snapshots plus publication cache epochs;
 - database-backed workflow commands for submit/review, approve/reject, publish, schedule/cancel, unpublish, archive and restore, with human approval evidence, optimistic versions, idempotency, audit and outbox events;
 - an opt-in scheduled-publication worker with leases and exact-revision approval checks, plus an idempotent outbox consumer that advances durable publication cache epochs;
+- a V8 publication-insert trigger that initializes cache epochs for publications created after migration;
+- a V9 backfill of required author/byline snapshots, with the migration's use of the current legacy Author profile explicitly documented;
 - opt-in Next.js database-session revocation using the `UserSession` schema (enabled only with `EDITION_USE_DB=true` and Flyway V2 adopted);
 - OpenAPI 3.1 contract, generated TypeScript declarations and a server-only Next.js client that derives the actor from the existing session.
 
 Still outstanding before Java can become authoritative:
 - wiring the Java draft-save and workflow BFF clients into existing browser-facing CMS routes while preserving current CSRF/origin, rate-limit, session and user-facing validation behavior;
-- automatic browser session rotation/refresh and a verified server-side revocation rollout on an actual Flyway-adopted database;
-- remaining domain command parity for contributor/media lifecycle, publication timezone administration and any workflow operations not covered by the current create/revision/review/publish/schedule commands;
+- sliding-expiry/periodic browser session refresh and a verified server-side revocation rollout on an actual Flyway-adopted database;
+- domain parity for contributor/media lifecycle and publication timezone administration, which are not yet delegated to Java;
 - hardening scheduler/outbox crash recovery, concurrency, expired leases, backlog handling, dead-letter replay and cache-consumer operations with broader failure-injection tests;
 - full Java reader/query adoption by the public application: the Java endpoints and a disabled-by-default Next.js BFF/GraphQL adapter now exist, but the real deployment must consume publication cache epochs and prove GraphQL, search, sitemap and public-page parity before enabling the flag;
 - reconciliation and backup/restore/rollback rehearsal against a real populated Prisma database;
 - deployed Java runtime, load/security/privacy/accessibility review, and one controlled single-writer cutover followed by Prisma writer/migration retirement.
 
-The current branch has passing Java/PostgreSQL and full web/Compose/Playwright/Storybook/AI/Render/Lighthouse CI, but that establishes the implemented foundation and test fixtures only. It does not establish production data migration, deployment, security certification or Java writer cutover.
+The latest Java/PostgreSQL CI run passed 81 tests with zero failures, errors or skips. The latest full web workflow has not yet completed; earlier full-web attempts were cancelled when replacement commits triggered new runs. A passed Java test suite establishes only disposable PostgreSQL fixtures. It does not establish production data migration, Java deployment, security certification or reader/writer cutover.
 
 
 ## PR #5 implementation update — 7 December 2026
