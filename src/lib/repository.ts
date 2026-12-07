@@ -23,7 +23,16 @@ async function writeJson<T>(file: string, value: T) {
 }
 
 async function prismaClient() {
-  if (process.env.EDITION_USE_DB !== "true") return null;
+  if (process.env.EDITION_USE_DB !== "true") {
+    const localPersistenceAllowed =
+      process.env.NODE_ENV !== "production" || process.env.RENDER_FREE_DEMO === "true";
+    if (!localPersistenceAllowed) {
+      throw new Error(
+        "Durable PostgreSQL storage is required in production. Set EDITION_USE_DB=true and DATABASE_URL; local JSON is allowed only in development or the explicit Render demo profile.",
+      );
+    }
+    return null;
+  }
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required when EDITION_USE_DB=true.");
   // Fail closed when durable storage is configured. Never silently write CMS changes
   // to a local JSON file because a production database is temporarily unavailable.
