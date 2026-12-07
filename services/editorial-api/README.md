@@ -157,7 +157,7 @@ invalidation cursor; downstream reader/cache integration must consume it
 before Java becomes the reader authority. Failed deliveries use bounded
 retry/backoff and dead-letter after eight attempts.
 
-Flyway V8 creates and seeds `PublicationCacheEpoch`. Neither worker should be
+Flyway V8 creates and seeds `PublicationCacheEpoch`; V9 adds non-null frozen author/byline snapshots to every revision and backfills legacy rows from their current Author profile. Neither worker should be
 enabled until V1–V8 have been adopted and the service has a verified database
 connection. Local tests call the workers directly against disposable
 PostgreSQL fixtures; they do not imply that a worker has been deployed.
@@ -177,3 +177,34 @@ always returns DRAFT and does not approve or publish content.
 The Next.js server-only helper `createDraftArticleInJava` issues the normal
 single-use BFF token. The active create-story route remains on Prisma until a
 complete, reviewed single-writer cutover.
+
+
+## Public immutable reader API
+
+The public read-only endpoints are:
+
+- `GET /public/v1/publications/{publicationSlug}/articles`
+- `GET /public/v1/publications/{publicationSlug}/articles/{articleSlug}`
+
+Both read the exact `Article.publishedRevisionId` pointer joined to
+`ArticleRevision`. They never read mutable article headline/body/hero fields
+as the public content source, and they return the byline copied into the
+immutable revision. List filters support category, tag and bounded text query,
+with a maximum page size of 48. The list includes the durable
+`PublicationCacheEpoch.epoch` for downstream cache invalidation.
+
+The Next.js server-only reader adapter is available behind
+`EDITION_JAVA_READER_ENABLED=true`. The switch is false by default, requires
+`EDITION_USE_DB=true` and a deployed Java URL, and has no silent Prisma
+fallback once enabled. Existing GraphQL and public routes remain on their
+current read path until real database adoption, API deployment, cache-epoch
+consumption and end-to-end parity are proven. The Render Free deployment
+does not enable the Java reader.
+
+## Flyway V9 — frozen author/byline snapshot
+
+V9 adds required author name, slug, role, bio and avatar values to each
+revision. Existing legacy revision rows use the current Author profile as a
+migration-time backfill; this is explicitly not claimed to be a historical
+reconstruction. The immutable trigger is disabled only around the one-time
+backfill and re-enabled before the migration commits.
