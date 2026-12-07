@@ -15,6 +15,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.ObjectMapper;
 
 import com.edition.editorial.commands.VerifiedEditorialActor;
+import com.edition.editorial.api.ApiErrorResponse;
 
 /**
  * Protects only /internal/v1/** endpoints. Health and actuator probes remain
@@ -88,9 +89,7 @@ public class InternalServiceAuthenticationFilter extends OncePerRequestFilter {
         response.setCharacterEncoding("UTF-8");
         response.setContentType("application/problem+json");
         objectMapper.writeValue(response.getOutputStream(),
-                new ServiceAuthenticationError(code.name(), "Internal service authentication failed."));
-    }
-
-    private record ServiceAuthenticationError(String code, String message) {
+                new ApiErrorResponse(code.name(), "Internal service authentication failed.",
+                        null));
     }
 }
