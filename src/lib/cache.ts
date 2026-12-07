@@ -164,7 +164,7 @@ export async function consumeRateLimit(
       if (!allowLocalFallback) return { allowed: false, remaining: 0, retryAfterSeconds: windowSeconds, unavailable: true };
     }
   } else if (process.env.NODE_ENV === "production" && process.env.EDITION_USE_DB === "true") {
-    return consumePostgresRateLimit(key, limit, windowSeconds);
+    return consumePostgresRateLimit(storageKey, limit, windowSeconds);
   } else if (!allowLocalFallback) {
     return { allowed: false, remaining: 0, retryAfterSeconds: windowSeconds, unavailable: true };
   }
