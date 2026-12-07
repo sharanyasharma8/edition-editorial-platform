@@ -88,3 +88,28 @@ Flyway is deliberately disabled by default (`EDITION_FLYWAY_ENABLED=false`); `ba
 6. Retire Prisma persistence only after independent end-to-end and recovery verification.
 
 No live database migration, real-data checksum report, production deployment, load test, security review or cutover is claimed by this module.
+ 
+
+## Internal BFF command boundary (foundation only)
+
+The Java service now exposes one private command endpoint:
+
+`POST /internal/v1/publications/{publicationId}/articles/{articleId}/revisions`
+
+It is protected by a short-lived HS256 token from the server-side Next.js BFF:
+- issuer: `edition-next-bff`;
+- audience: `edition-editorial-api`;
+- scope: `editorial:write`;
+- maximum lifetime: 60 seconds (the Next.js helper issues 45-second tokens);
+- unique `jti` persisted once in `ServiceRequestNonce`; a replay is rejected;
+- subject: authenticated user ID only. Java loads organization/publication membership and article assignment from PostgreSQL.
+
+Configure the same randomly generated secret as Base64 bytes in both runtimes:
+- Next.js: `EDITION_BFF_HMAC_SECRET_BASE64`
+- Java: `EDITION_SERVICE_AUTH_SECRET_BASE64`
+
+Use at least 32 random bytes. Do not commit the key, put it in `.env.example`, or configure it on the Render Free demo. Production must use HTTPS between BFF and Java. A missing Java key fails closed with 503; an invalid/replayed token is 401.
+
+The Next.js server-only client is `src/lib/java-editorial-client.ts`. It calls the existing `getSession()` implementation itself; callers do not pass a browser-supplied user ID or role. The browser-facing route must still apply the existing same-origin/CSRF check and rate limit before using the helper.
+
+The new Java endpoint is not wired into the existing CMS routes or editor UI yet. Existing Next.js/Prisma routes remain the only active product write path while command/query parity and session revocation work is completed. Do not enable both writers.
