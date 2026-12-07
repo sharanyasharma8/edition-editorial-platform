@@ -6,14 +6,16 @@ This runbook separates existing demo operation from the planned durable editoria
 
 | Profile | Persistence | Background jobs | Intended use |
 |---|---|---|---|
-| Local JSON | Local files | No durable scheduler | Development and disposable demo |
-| Render Free demo | Ephemeral local filesystem | No worker/cron | Public product preview only |
+| Local JSON | Local files | No durable scheduler | Development only; read-only seed content may also be used during Next.js static build generation |
+| Render Free demo | Ephemeral local filesystem | No worker/cron | Public product preview only; explicit `RENDER_FREE_DEMO=true` profile |
 | Docker Compose PostgreSQL profile | Local PostgreSQL/Redis volumes | Existing protected scheduled-publish route only when invoked | Local integration testing |
 | Target durable profile | Managed PostgreSQL, object storage and shared cache | Java PostgreSQL-backed scheduler/outbox workers | Not yet implemented/deployed |
 
 ## Local application checks
 
 Web application:
+
+The repository layer permits local JSON only during development or when the explicit Render Free demo profile is enabled. During `next build`, read-only static generation may read seed JSON as build input; write operations do not inherit this allowance. A normal production runtime must set `EDITION_USE_DB=true` and a valid `DATABASE_URL`. Otherwise startup/request-time repository access fails closed rather than switching to local files.
 
 ```bash
 npm ci
@@ -51,7 +53,7 @@ export EDITION_DATABASE_PASSWORD=local-compose-password
 mvn -B -ntp -f services/editorial-api/pom.xml -Dedition.postgres.integration=true verify
 ```
 
-The Java service is read-only at this stage. Do not enable Flyway on a populated application database without following the migration guide.
+The Java service exposes only operational HTTP endpoints. An internal PostgreSQL draft-revision command service and workflow policy exist and are integration-tested, but Next.js does not call them and no editorial command endpoint is exposed. Prisma remains the sole active application writer. Do not enable Flyway on a populated application database without following the migration guide.
 
 ## Readiness and liveness
 
@@ -94,7 +96,7 @@ Use [the database migration guide](./DATABASE_MIGRATION.md). Flyway is disabled 
 | AI provider timeout/malformed response | Do not publish or auto-apply; return explicit unavailable/invalid response | Human-reviewed retry; provider failure recorded without draft leakage |
 | Migration interrupted | Stop further rollout; inspect Flyway history and schema state; restore or apply a reviewed forward repair | Migration checks, row count/hash reconciliation and end-to-end smoke |
 
-The Java worker, durable outbox, media orphan queue and cache retry consumers are planned, not currently implemented.
+The Java scheduler worker, outbox/cache consumers, media orphan queue and durable cache retry loop are not currently implemented. The internal draft-revision command writes an outbox event, but nothing consumes it yet.
 
 ## Release gate
 
