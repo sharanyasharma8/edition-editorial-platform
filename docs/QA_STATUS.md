@@ -204,7 +204,7 @@ PR #4 is merged, but the merge is only the tested migration foundation. The curr
 Branch: `architecture/edition-2.0-workflow-parity`  
 PR: [#5 — transactional workflow command parity](https://github.com/sharanyasharma8/edition-editorial-platform/pull/5)
 
-The branch adds database-backed Java workflow commands, a private BFF endpoint
+The branch adds a database-backed Java create-draft command and workflow commands, private BFF endpoints
 and server-only Next.js client, Flyway V8 publication cache epochs, a leased
 scheduled-publication worker, an idempotent outbox cache-epoch consumer, and
 opt-in PostgreSQL-backed Next.js session issuance, re-login rotation, request
