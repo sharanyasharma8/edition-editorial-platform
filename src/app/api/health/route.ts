@@ -44,7 +44,8 @@ export async function GET() {
     } catch {
       checks.ai = false;
     }
-  } else if (freeDemo && (process.env.AI_PROVIDER || "demo").toLowerCase() === "demo") {
+  } else if ((freeDemo || (process.env.AI_PROVIDER || "demo").toLowerCase() === "demo")) {
+    // Local deterministic demo suggestions do not require the Python sidecar.
     skippedDependencies.push("ai-service");
   } else if (process.env.NODE_ENV === "production") {
     checks.ai = false;
