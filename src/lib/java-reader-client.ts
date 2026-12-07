@@ -45,6 +45,7 @@ export interface JavaPublishedArticleFilters {
   tag?: string;
   query?: string;
   limit?: number;
+  offset?: number;
 }
 
 function getJavaReaderBaseUrl(): URL {
@@ -97,6 +98,7 @@ export async function listPublishedArticlesFromJava(
   if (filters.tag) endpoint.searchParams.set("tag", filters.tag);
   if (filters.query) endpoint.searchParams.set("q", filters.query.slice(0, 120));
   if (filters.limit !== undefined) endpoint.searchParams.set("limit", String(filters.limit));
+  if (filters.offset !== undefined) endpoint.searchParams.set("offset", String(filters.offset));
 
   let response: Response;
   try {
