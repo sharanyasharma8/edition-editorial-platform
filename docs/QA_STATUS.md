@@ -8,9 +8,17 @@
 
 ## Current release status
 
-PR #5 is **merged into main**. The merged changes add transactional Java create-draft, revision-save and editorial workflow commands; Flyway V1–V10; the public immutable revision reader; gated Next.js reader adapters; opt-in database session revocation; and opt-in scheduler/outbox workers. The PR did not switch the live CMS routes, active reader, or Render Free demo to Java. Next.js/Prisma remains the active application writer and reader. No dual writes were introduced.
+PR #5 is **merged into main**. The merged changes add transactional Java create-draft, revision-save and editorial workflow commands; Flyway V1–V9; the public immutable revision reader; gated Next.js reader adapters; opt-in database session revocation; and opt-in scheduler/outbox workers. The PR did not switch the live CMS routes, active reader, or Render Free demo to Java. Next.js/Prisma remains the active application writer and reader. No dual writes were introduced.
 
-The AI governance and external-processing consent work from PR #1, CI fixes from PR #2, Render Free deployment from PR #3, and the Java foundation from PR #4 are also merged. GitHub reports **no open pull requests** for this repository at this snapshot.
+The AI governance and external-processing consent work from PR #1, CI fixes from PR #2, Render Free deployment from PR #3, and the Java foundation from PR #4 are also merged. Follow-up [PR #6](https://github.com/sharanyasharma8/edition-editorial-platform/pull/6) is open for free-tier persistence and AI/security readiness; it is not merged or deployed.
+
+### Open free-tier readiness PR #6
+
+PR #6 adds an optional Render Free + Neon Free PostgreSQL profile while preserving the existing local-JSON Render demo. This is a Next.js/Prisma persistence path, not the Java writer/reader cutover. The branch adds PostgreSQL-backed shared rate limits, database-stored small media uploads (up to the existing 5 MB per-file cap), a seed-only read mode for static generation, single-use external-AI consent, production-default AI sidecar authentication, Flyway V10/V11 compatibility migrations, and incremental media-blob reconciliation evidence.
+
+The PR branch CI has verified Java/Flyway V1–V11 clean install and synthetic populated upgrade (83 PostgreSQL tests, zero failures/errors/skips), web TypeScript/ESLint/unit tests/Next production build, Storybook, AI contract/evaluation and both free-only Render Blueprint validators. PostgreSQL browser E2E without Redis, Lighthouse and Docker Compose were still in progress at the time of this snapshot. See [PR #6](https://github.com/sharanyasharma8/edition-editorial-platform/pull/6) for current check state.
+
+The Neon profile requires a direct/unpooled PostgreSQL URL for Prisma Migrate, has Free-tier capacity/availability limits, and is not a production availability or recovery guarantee. No Neon project has been provisioned or populated and no existing live database has been migrated.
 
 ### Latest main-branch verification
 
@@ -211,7 +219,7 @@ At the pre-PR #5 baseline, PR #3 and PR #4 were merged into `main`. The main-bra
 1. Preserve the active boundary: do not enable Java writes or reads in the deployed app until the real target database is baselined, migrated and reconciled. Do not dual-write.
 2. Complete Java parity for media upload/object lifecycle, contributor administration and taxonomy/publication settings. Existing Studio media, contributor and taxonomy routes remain on the Prisma path.
 3. Wire the Java create/revision/workflow BFF clients into the browser-facing CMS routes only after end-to-end tests prove editor/author permissions, same-origin/CSRF checks, rate limits, validation, error handling and idempotency. Do not enable a partial writer cutover that leaves another route writing the same records through Prisma.
-4. Keep `EDITION_JAVA_READER_ENABLED=false` until Java is deployed, V1–V9 have been adopted on the target database, publication cache epochs are operational, and GraphQL/article/search/author/sitemap parity is verified against the actual data.
+4. Keep `EDITION_JAVA_READER_ENABLED=false` until Java is deployed, the full Flyway set (V1–V11 after PR #6 merges) has been adopted on the target database, publication cache epochs are operational, and GraphQL/article/search/author/sitemap parity is verified against the actual data.
 5. Run the read-only reconciliation tool against a disposable copy of the populated Prisma database. Record source/target counts, relationship exceptions, SHA-256 evidence and media-reference reconciliation. Do not infer legacy memberships, historical bylines or reviewer identities.
 6. Rehearse backup restoration, migration interruption, rollback/forward repair, lease recovery and deployment recovery against that populated copy.
 7. Deploy and monitor the Java API, scheduler and outbox workers in a durable environment. Complete load, security, privacy, accessibility and content-rights reviews.
@@ -265,7 +273,7 @@ The Lighthouse samples scored **100 Performance, 100 Best Practices and 100 SEO*
 
 1. The live Studio create/edit/publish routes still use Prisma. Do not route them to Java until the BFF command calls preserve full editor behavior, same-origin/CSRF checks, rate limits, content validation, media/contributor operations and error handling end to end.
 2. Media upload/object-storage lifecycle, contributor administration and taxonomy/publication settings still need Java domain parity before complete CMS cutover.
-3. Keep `EDITION_JAVA_READER_ENABLED=false` until Java is deployed, V1–V9 are adopted on the target data, and GraphQL/article/search/author/sitemap parity plus cache-epoch operations are verified.
+3. Keep `EDITION_JAVA_READER_ENABLED=false` until Java is deployed, the full Flyway set (V1–V11 after PR #6 merges) is adopted on the target data, and GraphQL/article/search/author/sitemap parity plus cache-epoch operations are verified.
 4. Baseline and migrate a disposable copy of the actual populated Prisma database; compare row counts, relationships, SHA-256 hashes, revision/byline provenance and media references.
 5. Rehearse backup restore, migration interruption, rollback/forward repair and deployment recovery on that populated copy.
 6. Deploy and operationally monitor the Java API/workers in a durable environment; complete load, security, privacy and accessibility reviews.
