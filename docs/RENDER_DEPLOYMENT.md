@@ -11,7 +11,7 @@ The repository-root `render.yaml` Blueprint creates exactly one Render web servi
 | Region | Singapore |
 | Plan | Free |
 | Health check | `/api/health` |
-| Data mode | Local JSON demo repository |
+| Data mode | Read-only checked-in JSON sample content |
 | AI mode | Deterministic in-app demo |
 | Other services | None |
 
@@ -43,7 +43,7 @@ The health endpoint intentionally marks database, Redis, and the separate AI ser
 
 - A Free web service spins down after 15 minutes without inbound traffic. The next request wakes it, typically taking about a minute. The first visit after inactivity will therefore be slow.
 - Render provides 750 Free instance hours per workspace per calendar month. This Blueprint has one service; other Free services in the same workspace consume the same pool.
-- The filesystem is ephemeral. CMS edits, article versions, media files, and media manifests written locally can disappear when Render spins down, restarts, or redeploys. Treat the site as a demo and expect resettable data.
+- The filesystem is ephemeral and must not be treated as durable storage. This production profile does not permit CMS writes or local media uploads; it serves read-only sample content. Do not try to use it for editorial work.
 - There is no durable database, shared cache, persistent disk, background worker, or scheduled-publishing job. Stories marked Scheduled will not publish automatically in this profile.
 - Render may restart Free services at any time. Do not use the service for real customer accounts or important editorial data.
 - Render's Free plan is intended for exploration and hobby projects, not production applications. Check the current [Free instance documentation](https://render.com/docs/free) before deploying; limits can change.
