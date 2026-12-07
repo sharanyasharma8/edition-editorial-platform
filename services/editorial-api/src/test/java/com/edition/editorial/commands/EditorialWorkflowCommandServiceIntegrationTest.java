@@ -389,12 +389,14 @@ class EditorialWorkflowCommandServiceIntegrationTest {
                     "id", "articleId", "revisionNumber", "slug", "title", "dek", "category",
                     "tags", "body", "heroImage", "heroAlt", "imageCredit", "galleryImages",
                     "readMinutes", "featured", "seoMetadata", "contentFormatVersion",
-                    "contentHash", "authorId", "createdByUserId", "createdByLabel"
+                    "contentHash", "authorId", "authorName", "authorSlug", "authorRole",
+                    "authorBio", "authorAvatar", "createdByUserId", "createdByLabel"
                 ) VALUES (
                     ?, ?, 1, ?, 'Editorial headline', 'Editorial deck', 'Culture',
                     ARRAY['Culture'], 'Editorial body copy.', 'https://images.example.test/hero.jpg',
                     'A considered editorial hero image', 'Editorial photographer', '[]'::jsonb,
-                    5, false, '{}'::jsonb, 1, ?, ?, ?, 'Workflow integration fixture'
+                    5, false, '{}'::jsonb, 1, ?, ?, 'Workflow Author', ?, 'Contributor',
+                    'Bio', '', ?, 'Workflow integration fixture'
                 )
                 """,
                 revisionId,
@@ -402,6 +404,7 @@ class EditorialWorkflowCommandServiceIntegrationTest {
                 "story-" + suffix,
                 "c".repeat(64),
                 authorId,
+                "author-" + suffix,
                 userId);
 
         if ("AUTHOR".equals(role)) {
