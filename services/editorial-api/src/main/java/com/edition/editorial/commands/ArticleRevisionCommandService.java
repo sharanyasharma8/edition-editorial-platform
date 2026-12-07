@@ -5,11 +5,12 @@ import java.security.NoSuchAlgorithmException;
 import java.sql.Array;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
-import java.sql.Types;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -76,11 +77,15 @@ public class ArticleRevisionCommandService {
         contentValidator.validate(command.content());
 
         String requestHash = hashCanonicalRequest(command);
-        RevisionSaveResult replay = findIdempotentReplay(actor, command, requestHash);
-        if (replay != null) return replay;
-
         Membership membership = loadMembership(actor.userId(), command);
         ArticleRow article = loadArticleForUpdate(command);
+        requireArticleEditPermission(
+                actor.userId(), membership.role(), command.articleId(), command.publicationId(), article.status());
+
+        // Revalidate current membership and assignment before returning a prior
+        // idempotent result, but do not apply the expected-version check to a replay.
+        RevisionSaveResult replay = findIdempotentReplay(actor, command, requestHash);
+        if (replay != null) return replay;
 
         if (article.status() == ArticleStatus.ARCHIVED) {
             throw violation(WorkflowErrorCode.INVALID_TRANSITION,
@@ -90,8 +95,6 @@ public class ArticleRevisionCommandService {
             throw violation(WorkflowErrorCode.CONCURRENT_MODIFICATION,
                     "The story changed after it was opened. Reload the latest revision before saving.");
         }
-        requireArticleEditPermission(actor.userId(), membership.role(), command.articleId(),
-                command.publicationId());
         ensureSlugAvailable(command);
 
         String actorLabel = loadActorName(actor.userId());
@@ -226,12 +229,18 @@ public class ArticleRevisionCommandService {
             String userId,
             PublicationRole role,
             String articleId,
-            String publicationId) {
+            String publicationId,
+            ArticleStatus articleStatus) {
         if (role == PublicationRole.EDITOR || role == PublicationRole.ADMIN) return;
 
         if (role != PublicationRole.AUTHOR) {
             throw violation(WorkflowErrorCode.PERMISSION_DENIED,
                     "The publication role cannot edit article content.");
+        }
+
+        if (articleStatus == ArticleStatus.PUBLISHED || articleStatus == ArticleStatus.SCHEDULED) {
+            throw violation(WorkflowErrorCode.PERMISSION_DENIED,
+                    "Authors cannot change a published or scheduled story.");
         }
 
         Integer assignments = jdbc.queryForObject("""
@@ -337,7 +346,7 @@ public class ArticleRevisionCommandService {
             statement.setString(18, article.authorId());
             statement.setString(19, userId);
             statement.setString(20, actorLabel);
-            statement.setObject(21, now);
+            statement.setTimestamp(21, Timestamp.from(now));
             return statement;
         });
     }
@@ -533,8 +542,8 @@ public class ArticleRevisionCommandService {
                 SAVE_OPERATION,
                 command.idempotencyKey(),
                 requestHash,
-                now,
-                now.plusSeconds(24 * 60 * 60));
+                Timestamp.from(now),
+                Timestamp.from(now.plusSeconds(24 * 60 * 60)));
 
         if (inserted == 1) return null;
 
@@ -614,32 +623,42 @@ public class ArticleRevisionCommandService {
     }
 
     private String hashCanonicalRequest(SaveArticleRevisionCommand command) {
-        return sha256(writeJson(Map.of(
-                "organizationId", command.organizationId(),
-                "publicationId", command.publicationId(),
-                "articleId", command.articleId(),
-                "expectedAggregateVersion", command.expectedAggregateVersion(),
-                "content", command.content())));
+        Map<String, Object> request = new TreeMap<>();
+        request.put("organizationId", command.organizationId());
+        request.put("publicationId", command.publicationId());
+        request.put("articleId", command.articleId());
+        request.put("expectedAggregateVersion", command.expectedAggregateVersion());
+        request.put("content", canonicalContent(command.content()));
+        return sha256(writeJson(request));
     }
 
     private String hashRevisionContent(
             ArticleRevisionContent content,
             String galleryJson,
             String seoJson) {
-        return sha256(writeJson(Map.of(
-                "slug", content.slug(),
-                "title", content.title(),
-                "dek", content.dek(),
-                "category", content.category(),
-                "tags", content.tags() == null ? List.of() : content.tags(),
-                "body", content.body(),
-                "heroImage", content.heroImage(),
-                "heroAlt", content.heroAlt(),
-                "imageCredit", content.imageCredit(),
-                "galleryImages", galleryJson,
-                "seoMetadata", seoJson,
-                "readMinutes", content.readMinutes(),
-                "featured", content.featured())));
+        Map<String, Object> revision = canonicalContent(content);
+        revision.put("galleryJson", galleryJson);
+        revision.put("seoJson", seoJson);
+        return sha256(writeJson(revision));
+    }
+
+    private Map<String, Object> canonicalContent(ArticleRevisionContent content) {
+        Map<String, Object> revision = new TreeMap<>();
+        revision.put("slug", content.slug());
+        revision.put("title", content.title());
+        revision.put("dek", content.dek());
+        revision.put("category", content.category());
+        revision.put("tags", content.tags() == null ? List.of() : List.copyOf(content.tags()));
+        revision.put("body", content.body());
+        revision.put("heroImage", content.heroImage());
+        revision.put("heroAlt", content.heroAlt());
+        revision.put("imageCredit", content.imageCredit());
+        revision.put("galleryImages", content.galleryImages() == null ? List.of() : content.galleryImages());
+        revision.put("seoMetadata", content.seoMetadata() == null
+                ? Map.of() : new TreeMap<>(content.seoMetadata()));
+        revision.put("readMinutes", content.readMinutes());
+        revision.put("featured", content.featured());
+        return revision;
     }
 
     private String writeJson(Object value) {
