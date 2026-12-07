@@ -1,7 +1,12 @@
 edition:
+  workers:
+    enabled: ${EDITION_WORKERS_ENABLED:false}
+  scheduler:
+    poll-delay-ms: ${EDITION_SCHEDULER_POLL_DELAY_MS:5000}
+  outbox:
+    poll-delay-ms: ${EDITION_OUTBOX_POLL_DELAY_MS:5000}
   service-auth:
     secret-base64: ${EDITION_SERVICE_AUTH_SECRET_BASE64:}
-
 spring:
   application:
     name: edition-editorial-api

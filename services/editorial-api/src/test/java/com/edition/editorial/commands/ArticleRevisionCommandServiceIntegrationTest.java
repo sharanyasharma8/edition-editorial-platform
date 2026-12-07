@@ -71,7 +71,8 @@ class ArticleRevisionCommandServiceIntegrationTest {
                 SELECT "title", "body", "heroAlt", "imageCredit",
                        "galleryImages"::text AS "gallery",
                        "seoMetadata"::text AS "seo",
-                       "contentHash", "authorId", "createdByUserId"
+                       "contentHash", "authorId", "authorName", "authorSlug", "authorRole",
+                       "authorBio", "authorAvatar", "createdByUserId"
                 FROM "ArticleRevision"
                 WHERE "id" = ?
                 """, result.revisionId());
@@ -84,6 +85,11 @@ class ArticleRevisionCommandServiceIntegrationTest {
         assertThat(revision.get("seo").toString()).contains("Revised story");
         assertThat(revision.get("contentHash").toString().trim()).isEqualTo(result.contentHash());
         assertThat(revision.get("authorId")).isEqualTo(fixture.authorId());
+        assertThat(revision.get("authorName")).isEqualTo("Integration Author");
+        assertThat(revision.get("authorSlug")).isEqualTo("author-" + fixture.authorId().substring(4));
+        assertThat(revision.get("authorRole")).isEqualTo("Contributor");
+        assertThat(revision.get("authorBio")).isEqualTo("Bio");
+        assertThat(revision.get("authorAvatar")).isEqualTo("");
         assertThat(revision.get("createdByUserId")).isEqualTo(fixture.userId());
 
         assertThat(countForArticle("ArticleRevision", fixture.articleId())).isEqualTo(2);
@@ -330,13 +336,15 @@ class ArticleRevisionCommandServiceIntegrationTest {
                     "id", "articleId", "revisionNumber", "slug", "title", "dek", "category",
                     "tags", "body", "heroImage", "heroAlt", "imageCredit", "galleryImages",
                     "readMinutes", "featured", "seoMetadata", "contentFormatVersion",
-                    "contentHash", "authorId", "createdByUserId", "createdByLabel", "createdAt"
+                    "contentHash", "authorId", "authorName", "authorSlug", "authorRole",
+                    "authorBio", "authorAvatar", "createdByUserId", "createdByLabel", "createdAt"
                 )
                 VALUES (
                     ?, ?, 1, ?, 'Original live headline', 'Original deck', 'Culture',
                     ARRAY['Culture'], 'Original live copy.', 'https://images.example.test/original.jpg',
                     'Original live image alt text', 'Original live photographer', '[]'::jsonb,
-                    4, false, '{}'::jsonb, 1, ?, ?, ?, 'Integration fixture', CURRENT_TIMESTAMP
+                    4, false, '{}'::jsonb, 1, ?, ?, 'Integration Author', ?, 'Contributor',
+                    'Bio', '', ?, 'Integration fixture', CURRENT_TIMESTAMP
                 )
                 """,
                 initialRevisionId,
@@ -344,6 +352,7 @@ class ArticleRevisionCommandServiceIntegrationTest {
                 "story-" + suffix,
                 "a".repeat(64),
                 authorId,
+                "author-" + suffix,
                 userId);
 
         if ("AUTHOR".equals(role) && assignAuthor) {
@@ -398,14 +407,16 @@ class ArticleRevisionCommandServiceIntegrationTest {
                     "id", "articleId", "revisionNumber", "slug", "title", "dek", "category",
                     "tags", "body", "heroImage", "heroAlt", "imageCredit", "galleryImages",
                     "readMinutes", "featured", "seoMetadata", "contentFormatVersion",
-                    "contentHash", "authorId", "createdByUserId", "createdByLabel"
+                    "contentHash", "authorId", "authorName", "authorSlug", "authorRole",
+                    "authorBio", "authorAvatar", "createdByUserId", "createdByLabel"
                 )
                 VALUES (
                     ?, ?, 1, ?, 'Another live headline', 'Another deck', 'Culture',
                     ARRAY['Culture'], 'Another published body.',
                     'https://images.example.test/other.jpg',
                     'Another descriptive image alt', 'Another photographer', '[]'::jsonb,
-                    3, false, '{}'::jsonb, 1, ?, ?, ?, 'Integration fixture'
+                    3, false, '{}'::jsonb, 1, ?, ?, 'Integration Author', ?, 'Contributor',
+                    'Bio', '', ?, 'Integration fixture'
                 )
                 """,
                 revisionId,
@@ -413,6 +424,7 @@ class ArticleRevisionCommandServiceIntegrationTest {
                 revisionSlug,
                 "b".repeat(64),
                 fixture.authorId(),
+                jdbc.queryForObject("SELECT \"slug\" FROM \"Author\" WHERE \"id\" = ?", String.class, fixture.authorId()),
                 fixture.userId());
     }
 

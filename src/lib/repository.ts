@@ -6,6 +6,12 @@ import seedArticles from "@/data/articles.json";
 import type { Article, ArticleStatus, ArticleVersion, BrandSlug } from "@/lib/types";
 import { isBrandSlug } from "@/lib/brands";
 import { invalidateEditorialCache } from "@/lib/cache";
+import { isJavaReaderEnabled } from "@/lib/reader-policy";
+import {
+  getPublishedArticleFromJava,
+  listPublishedArticlesFromJava,
+  type JavaPublishedArticle,
+} from "@/lib/java-reader-client";
 
 const localStore = path.join(process.cwd(), "src/data/local-content.json");
 const versionStore = path.join(process.cwd(), "src/data/local-versions.json");
@@ -45,9 +51,92 @@ async function prismaClient(options: { allowBuildReadFallback?: boolean } = {}) 
   return mod.prisma;
 }
 
+function mapJavaPublishedArticle(row: JavaPublishedArticle): Article {
+  if (!isBrandSlug(row.brand)) {
+    throw new Error("The Java reader returned an unknown publication slug.");
+  }
+  return {
+    id: row.id,
+    slug: row.slug,
+    brand: row.brand,
+    title: row.title,
+    dek: row.dek,
+    category: row.category,
+    tags: row.tags,
+    galleryImages: row.galleryImages,
+    heroImage: row.heroImage,
+    heroAlt: row.heroAlt,
+    imageCredit: row.imageCredit,
+    author: row.author,
+    publishedAt: row.publishedAt,
+    updatedAt: row.updatedAt,
+    readMinutes: row.readMinutes,
+    featured: row.featured,
+    status: "PUBLISHED",
+    body: row.body,
+  };
+}
+
+async function listAllJavaPublishedArticles(
+  publication: BrandSlug,
+  options: { category?: string; tag?: string; query?: string; limit?: number },
+): Promise<Article[]> {
+  const requestedTotal = options.limit && options.limit > 0
+    ? Math.min(options.limit, 100_000)
+    : 100_000;
+  const pageSize = 200;
+
+  // Every page carries the publication's outbox-backed cache epoch. If it
+  // changes during pagination, discard the mixed result and retry once.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const articles: Article[] = [];
+    let expectedEpoch: number | undefined;
+    let epochChanged = false;
+
+    for (let offset = 0; offset < requestedTotal; offset += pageSize) {
+      const requestLimit = Math.min(pageSize, requestedTotal - offset);
+      const page = await listPublishedArticlesFromJava(publication, {
+        category: options.category,
+        tag: options.tag,
+        query: options.query,
+        limit: requestLimit,
+        offset,
+      });
+      if (expectedEpoch === undefined) expectedEpoch = page.publicationEpoch;
+      else if (page.publicationEpoch !== expectedEpoch) {
+        epochChanged = true;
+        break;
+      }
+      articles.push(...page.items.map(mapJavaPublishedArticle));
+      if (page.items.length < requestLimit) break;
+    }
+
+    if (!epochChanged) return articles;
+  }
+
+  throw new Error("The publication changed during reader pagination. Retry the query.");
+}
+
 export async function listArticles(options: {
   brand?: BrandSlug; status?: ArticleStatus; query?: string; category?: string; tag?: string; limit?: number;
 } = {}): Promise<Article[]> {
+  if ((!options.status || options.status === "PUBLISHED") && isJavaReaderEnabled()) {
+    try {
+      const publications: BrandSlug[] = options.brand ? [options.brand] : ["edit", "form"];
+      const publicationArticles = await Promise.all(publications.map((publication) =>
+        listAllJavaPublishedArticles(publication, options),
+      ));
+      const articles = publicationArticles.flat();
+      articles.sort((left, right) =>
+        Number(right.featured) - Number(left.featured)
+        || Date.parse(right.publishedAt) - Date.parse(left.publishedAt),
+      );
+      return options.limit ? articles.slice(0, options.limit) : articles;
+    } catch (error) {
+      console.error("[edition] Java published-article query failed.", error);
+      throw new Error("Editorial content is temporarily unavailable.");
+    }
+  }
   const prisma = await prismaClient({ allowBuildReadFallback: true });
   if (prisma) {
     try {
@@ -90,6 +179,15 @@ export async function listArticles(options: {
 }
 
 export async function getArticle(brand: BrandSlug, slug: string): Promise<Article | null> {
+  if (isJavaReaderEnabled()) {
+    try {
+      const article = await getPublishedArticleFromJava(brand, slug);
+      return article ? mapJavaPublishedArticle(article) : null;
+    } catch (error) {
+      console.error("[edition] Java published-article lookup failed.", error);
+      throw new Error("Editorial content is temporarily unavailable.");
+    }
+  }
   const rows = await listArticles({ brand, status: "PUBLISHED" });
   return rows.find((article) => article.slug === slug) ?? null;
 }

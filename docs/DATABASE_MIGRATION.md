@@ -1,6 +1,6 @@
 # Database migration and reconciliation guide
 
-**Current stage:** Flyway V1–V7 are implemented and covered by PostgreSQL CI clean-install and populated synthetic-fixture tests. No real deployed Prisma database has been baselined, modified, reconciled or cut over. No real deployed Prisma database has been baselined, modified, reconciled or cut over.
+**Current stage:** Flyway V1–V9 are implemented and covered by PostgreSQL CI clean-install and populated synthetic-fixture tests. No real deployed Prisma database has been baselined, modified, reconciled or cut over.
 
 ## Legacy schema inventory
 
@@ -35,6 +35,8 @@ The legacy `scheduledAt`, `publishedAt`, `createdAt` and `updatedAt` fields are 
 | V5 | `V5__separate_workflow_state_from_reader_visibility.sql` | Adds `Article.workflowStatus`, preserving legacy `Article.status` and content columns as a reader projection during the Next.js/Prisma transition |
 | V6 | `V6__constrain_article_assignments_to_publication_membership.sql` | Requires each explicit article assignment to reference an existing publication membership |
 | V7 | `V7__add_single_use_service_request_nonces.sql` | Stores one-time service-token `jti` values and expiry times so replayed BFF assertions are rejected without storing bearer tokens or signatures |
+| V8 | `V8__add_publication_cache_epochs.sql` | Adds a monotonic per-publication cache epoch, seeded at zero for existing publications and advanced idempotently by the outbox consumer |
+| V9 | `V9__snapshot_author_details_in_article_revisions.sql` | Adds required author name, slug, role, bio and avatar snapshots to every immutable revision; backfills legacy revisions from current author profiles under a one-migration trigger override |
 
 Flyway is disabled by default (`EDITION_FLYWAY_ENABLED=false`). `baseline-on-migrate` is false and Flyway clean is disabled. An application startup must not silently adopt or mutate a live Prisma database.
 
@@ -58,9 +60,9 @@ mvn -B -ntp -f services/editorial-api/pom.xml \
   -Dedition.postgres.integration=true verify
 ```
 
-The opt-in run applies Flyway V1–V7 to a clean `public` schema and verifies the legacy tables, TEXT identifiers, revision metadata fields, tenant/delivery tables, deferred revision-pointer constraints, assignment-membership foreign key and `workflowStatus` column.
+The opt-in run applies Flyway V1–V9 to a clean `public` schema and verifies the legacy tables, TEXT identifiers, revision metadata fields, tenant/delivery tables, deferred revision-pointer constraints, assignment-membership foreign key and `workflowStatus` column.
 
-The same PostgreSQL job runs a separate populated-fixture upgrade test: it creates an isolated schema, applies V1, inserts representative legacy rows for two publications, editor and author identities, published and scheduled articles, a partial old version and media metadata, then applies V2–V7. It verifies preserved identifiers/content/relationships, explicit published-revision provenance, no inferred author publication membership, no fabricated historic audit/outbox rows, no auto-created schedule job, and append-only revision history. This is a synthetic migration test, not a production-data rehearsal.
+The same PostgreSQL job runs a separate populated-fixture upgrade test: it creates an isolated schema, applies V1, inserts representative legacy rows for two publications, editor and author identities, published and scheduled articles, a partial old version and media metadata, then applies V2–V9. It verifies preserved identifiers/content/relationships, explicit published-revision provenance, no inferred author publication membership, no fabricated historic audit/outbox rows, no auto-created schedule job, and append-only revision history. This is a synthetic migration test, not a production-data rehearsal.
 
 The command-service PostgreSQL tests also exercise complete revision saves, publication projection preservation, idempotency, concurrent-version rejection, tenant membership checks, explicit author assignments, IDOR rejection, schedule cancellation and transactional audit/outbox writes.
 
@@ -111,25 +113,28 @@ A baseline against an unknown schema is a stop condition. Do not drop tables, re
 
 ## Current implementation boundary
 
-Implemented and CI-tested:
-- V1–V7 Flyway SQL for clean install and the synthetic populated upgrade fixture;
-- legacy-compatible immutable revision snapshot and explicit migration provenance;
-- V7 service-request nonce storage for signed BFF token replay protection;
-- memberships, author assignments and publication membership constraints;
-- workflow/read-projection separation;
-- durable scheduler, transactional outbox, audit and idempotency table structures;
-- PostgreSQL revision-save command service with optimistic versioning, idempotency, membership/assignment checks, immutable revision insertion, audit and outbox transaction;
+Implemented and verified on the Edition 2.0 PR branch:
+- Flyway V1–V9 clean-install and populated synthetic legacy upgrade coverage;
+- legacy-compatible immutable revision snapshots, migration provenance and frozen author/byline snapshots;
+- V7 one-use service-token nonce storage and membership/assignment constraints;
+- V8 publication cache epochs, including the trigger for new publications;
+- V9 author/byline backfill using the current legacy Author profile and immutable snapshot constraints;
+- Java create-draft, draft-revision and editorial workflow commands with transaction, optimistic version, authorization and idempotency checks;
+- explicit approval evidence, audit and outbox writes;
+- opt-in leased scheduler and idempotent publication cache-epoch outbox worker;
+- opt-in Next.js session IDs, same-user re-login rotation, per-request revocation checks and logout revocation;
+- public Java reader list/detail queries through the exact published revision pointer, including author snapshots and publication epoch;
+- disabled-by-default Next.js Java reader adapter and OpenAPI contract;
 - read-only SHA-256 reconciliation tooling.
 
-Not implemented or not yet externally verified:
-- a real populated Prisma database baseline and data migration;
-- real source/target row-count and SHA-256 reconciliation;
-- production backup restore or migration interruption rehearsal;
-- session revocation integration and complete migration of the existing editor routes to the new Java command path;
-- Java create/publish/approve/schedule APIs and a PostgreSQL scheduler/outbox worker;
-- reader GraphQL/cache migration to published revision pointers;
-- Prisma write-path and migration retirement;
-- deployed/loaded/security-reviewed Java service.
+Not yet implemented or externally verified:
+- baseline and migration against a real populated Prisma database, including full row-count/hash/media comparison;
+- proven database backup restore and migration interruption/recovery rehearsal;
+- deployed Java service and operational monitoring/alerting for workers and reader endpoints;
+- wiring Java command BFF clients into current CMS routes and proving complete editor parity, including media/contributor management, validation, CSRF/origin and rate limits;
+- enabling the Java reader in the deployed application and proving GraphQL/search/article/sitemap/cache-epoch parity;
+- single-writer Prisma retirement and reader/writer cutover;
+- production load, security, privacy and accessibility review.
 
 ## Rollback and recovery
 
@@ -146,4 +151,51 @@ No production row counts, data hashes, baseline operation, restore duration or c
 
 `V7__add_single_use_service_request_nonces.sql` creates `ServiceRequestNonce(jti, expiresAt, createdAt)`. It contains no bearer token or signature. The Java internal-authentication filter inserts a verified service-token `jti` with its expiry before invoking the controller; a duplicate key is rejected as a replay. Expired rows are removed during authenticated internal requests, and the expiry index supports cleanup.
 
-The clean PostgreSQL test and populated V1-to-latest fixture include V7. This verifies schema creation and the one-time replay table's availability. It is not a production token-throughput or race/load test.
+The clean PostgreSQL test and populated V1-to-latest fixture include V1–V9. V8 seeds one cache-epoch row per legacy publication; V9 backfills required byline snapshots for the synthetic legacy ArticleRevision rows. The backfill is explicitly documented as reconstruction from the current Author row, not exact historic byline evidence. This verifies schema creation and the one-time replay table's availability. It is not a production token-throughput or race/load test.
+
+
+## V8 — durable publication cache epoch
+
+The outbox consumer `publication-cache-epoch-v1` inserts a durable
+`OutboxConsumerReceipt` and increments `PublicationCacheEpoch.epoch` in the
+same transaction. A retry after commit sees the receipt and cannot increment
+the same event twice. The epoch is a durable invalidation cursor, not a claim
+that every existing Next.js cache or reader route has migrated to Java. The
+Next.js/Prisma reader remains active until its query and cache behavior are
+migrated and verified as part of the controlled cutover.
+
+
+## V9 — immutable author/byline snapshots
+
+V9 adds `authorName`, `authorSlug`, `authorRole`, `authorBio` and
+`authorAvatar` to `ArticleRevision`, backfills the current legacy byline,
+then makes the fields non-null and adds a non-empty identity check. Since V2
+makes revision rows append-only, V9 disables only the named revision
+immutability trigger inside the Flyway transaction while it performs the
+one-time migration backfill, then immediately re-enables it before commit.
+The populated synthetic upgrade test verifies the resulting byline snapshot.
+The migration cannot recover historical byline edits that the legacy schema
+never stored; it uses the Author profile as it exists at migration time.
+
+## Immutable Java public reader
+
+The Java read-only endpoints are:
+
+- `GET /public/v1/publications/{publicationSlug}/articles`
+- `GET /public/v1/publications/{publicationSlug}/articles/{articleSlug}`
+
+Both join through `Article.publishedRevisionId` and return the immutable
+revision content plus its author snapshot. The list response includes
+`PublicationCacheEpoch.epoch`. A newer draft/current revision is never
+returned in place of the published pointer. The Next.js server-only reader
+adapter and GraphQL repository switch are behind
+`EDITION_JAVA_READER_ENABLED=false` by default. Enabling it requires
+`EDITION_USE_DB=true`, the deployed Java API and completed Flyway V1–V9
+adoption. There is no automatic fallback to Prisma after the Java reader flag
+is enabled; read errors fail closed. The Render Free demo remains on the
+existing read path.
+
+The cache epoch is now exposed by the API and advanced idempotently by the
+outbox consumer. Existing Next.js cache invalidation is not yet fully migrated
+to use the epoch as its sole invalidation cursor; that must be verified before
+turning on the reader feature flag in a real deployment.

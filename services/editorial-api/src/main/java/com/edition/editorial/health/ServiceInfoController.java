@@ -26,7 +26,7 @@ public class ServiceInfoController {
         return Map.of(
                 "status", "alive",
                 "service", "edition-editorial-api",
-                "mode", "read-only-bootstrap");
+                "mode", "public-reader-and-internal-commands");
     }
 
     @GetMapping("/info")
@@ -34,6 +34,6 @@ public class ServiceInfoController {
         return Map.of(
                 "service", "edition-editorial-api",
                 "version", serviceVersion,
-                "editorialCommands", "not-yet-enabled");
+                "editorialCommands", "internal-bff-only");
     }
 }

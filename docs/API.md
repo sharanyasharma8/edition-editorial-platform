@@ -46,7 +46,7 @@ Validation errors use HTTP 400 with a stable `error` message and, where relevant
 
 ## Java editorial API migration boundary
 
-The Java module retains separate operational endpoints and one private BFF-only editorial command. The OpenAPI 3.1 source of truth is `services/editorial-api/src/main/resources/openapi/editorial-api-v1.yaml`.
+The Java module retains separate operational endpoints and private BFF-only revision and editorial workflow commands. The OpenAPI 3.1 source of truth is `services/editorial-api/src/main/resources/openapi/editorial-api-v1.yaml`.
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
@@ -61,6 +61,57 @@ The private endpoint is protected by an HS256 service token with exact issuer/au
 The server-only Next.js helper is `src/lib/java-editorial-client.ts`. It calls `getSession()` internally, creates a 45-second service token, requires HTTPS outside local development, and uses no-store requests with redirects disabled and a timeout. Its generated types come from the OpenAPI contract through `npm run generate:editorial-api`.
 
 The helper is not yet called by the existing CMS routes or editor UI. Next.js/Prisma remains the sole active writer and the existing GraphQL/read/search paths remain on Prisma. Do not enable both writers.
+
+
+### Private create-draft command
+
+| Method | Path | Authentication | Purpose |
+|---|---|---|---|
+| POST | `/internal/v1/publications/:publicationId/articles` | Single-use signed BFF HS256 token | Create a new unpublished draft and its first immutable revision |
+
+The create command requires an active organization/publication membership and
+a client-generated idempotency key. It creates the article, initial immutable
+revision, an explicit primary-author assignment for author-created stories,
+audit event and outbox event in one PostgreSQL transaction. It always creates
+a DRAFT; the new article cannot become public until the separate review and
+human-approval workflow succeeds. The server-only helper
+`createDraftArticleInJava` exists but is not wired into current CMS routes.
+
+### Private editorial workflow command
+
+| Method | Path | Authentication | Purpose |
+|---|---|---|---|
+| POST | `/internal/v1/publications/:publicationId/articles/:articleId/workflow` | Single-use signed BFF HS256 token | Submit/review/approve/reject/publish/schedule/cancel/unpublish/archive/restore |
+
+The endpoint derives the actor from the token subject. It does not accept a
+browser-supplied user ID, role or organization. PostgreSQL is authoritative for
+active membership, assignment, revision pointers and aggregate version.
+Every transition records its human decision when applicable, audit event,
+outbox event and idempotent response in one transaction. `PUBLISH_NOW` and
+`SCHEDULE` require the latest explicit human approval for the exact current
+revision. Scheduled completion is a worker-only operation, not a BFF action.
+
+## Java public reader API
+
+| Method | Path | Authentication | Purpose |
+|---|---|---|---|
+| GET | `/public/v1/publications/:publicationSlug/articles` | Public read-only | List published immutable revisions; optional category, tag, q and limit filters |
+| GET | `/public/v1/publications/:publicationSlug/articles/:articleSlug` | Public read-only | Read one exact published immutable revision |
+
+These queries join `Article.publishedRevisionId` to `ArticleRevision.id`.
+They never resolve reader content from the mutable current revision or the
+legacy Article projection. The author/byline is read from the revision's
+frozen snapshot. List results include `publicationEpoch`, the durable
+`PublicationCacheEpoch.epoch` used by downstream cache invalidation.
+
+Next.js has a server-only adapter behind
+`EDITION_JAVA_READER_ENABLED=true`. It defaults off and requires
+`EDITION_USE_DB=true` plus the Java service URL. When enabled, Java read
+errors fail closed and do not fall back to Prisma. The Render Free profile
+remains on its current read path. The switch must remain off until V1–V9
+are adopted on the target database, the Java service is deployed and healthy,
+and public GraphQL/article/search/sitemap parity plus cache invalidation are
+independently verified.
 
 ## Java internal editorial command
 

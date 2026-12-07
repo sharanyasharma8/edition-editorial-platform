@@ -33,7 +33,7 @@ paths:
                     const: edition-editorial-api
                   mode:
                     type: string
-                    const: read-only-bootstrap
+                    const: public-reader-and-internal-commands
   /v1/info:
     get:
       operationId: getEditorialApiInfo
@@ -55,6 +55,90 @@ paths:
                   editorialCommands:
                     type: string
                     const: internal-bff-only
+  /public/v1/publications/{publicationSlug}/articles:
+    get:
+      operationId: listPublishedArticles
+      summary: List published articles for a publication
+      description: >
+        Public read-only endpoint. Results are joined through the exact
+        Article.publishedRevisionId pointer and immutable revision snapshots.
+        A newer current draft does not alter or replace the public revision.
+        The response includes the durable publication cache epoch.
+      parameters:
+        - in: path
+          name: publicationSlug
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: category
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - in: query
+          name: tag
+          required: false
+          schema:
+            type: string
+            maxLength: 60
+        - in: query
+          name: q
+          required: false
+          schema:
+            type: string
+            maxLength: 120
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+        - in: query
+          name: offset
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100000
+      responses:
+        "200":
+          description: Published article page and durable publication cache epoch.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublishedArticlePage"
+        "404":
+          description: Publication does not exist.
+  /public/v1/publications/{publicationSlug}/articles/{articleSlug}:
+    get:
+      operationId: getPublishedArticle
+      summary: Read one published immutable article
+      description: >
+        Returns only the revision referenced by Article.publishedRevisionId.
+        Draft, review, scheduled and archived content is not returned.
+      parameters:
+        - in: path
+          name: publicationSlug
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: articleSlug
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The exact currently published immutable article revision.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublishedArticle"
+        "404":
+          description: Publication or published article does not exist.
+
   /internal/v1/publications/{publicationId}/articles/{articleId}/revisions:
     post:
       operationId: saveDraftArticleRevision
@@ -137,6 +221,137 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /internal/v1/publications/{publicationId}/articles:
+    post:
+      operationId: createDraftArticle
+      summary: Create a new immutable draft article
+      description: >
+        Server-to-server only. The actor is taken from the verified single-use
+        BFF token. Java resolves active organization/publication membership and
+        creates the article, first immutable revision, author assignment for
+        author-created work, audit event, outbox event and idempotency response
+        in one PostgreSQL transaction. Creation always produces an unpublished
+        DRAFT; publishing requires a separate review and human approval.
+      security:
+        - EditionBffServiceToken: []
+      parameters:
+        - in: path
+          name: publicationId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateArticleCommand"
+      responses:
+        "201":
+          description: A new draft aggregate and first immutable revision were created, or a prior idempotent result was returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateArticleResult"
+        "401":
+          description: Missing, invalid, expired or replayed service token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Active organization/publication membership is missing.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: The publication does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Duplicate slug or conflicting idempotency key.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: Editorial content does not satisfy the strict content format.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /internal/v1/publications/{publicationId}/articles/{articleId}/workflow:
+    post:
+      operationId: executeEditorialWorkflowCommand
+      summary: Execute an authorized editorial workflow transition
+      description: >
+        Server-to-server only. Requires a short-lived, single-use HS256 service
+        token from the Next.js BFF. Java resolves the actor from the token and
+        checks current organization/publication membership and article
+        assignment in PostgreSQL. The command atomically updates the workflow
+        state and revision pointers, appends any human review decision, records
+        audit/outbox events, and stores an idempotent response. Scheduled
+        publication itself is never initiated through this endpoint; it is
+        reserved for the trusted database-backed scheduler.
+      security:
+        - EditionBffServiceToken: []
+      parameters:
+        - in: path
+          name: publicationId
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: articleId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditorialWorkflowCommand"
+      responses:
+        "200":
+          description: The workflow transition completed or an idempotent prior result was returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowCommandResult"
+        "401":
+          description: Missing, invalid, expired or replayed service token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Membership, assignment or role does not authorize the action.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: The publication or article does not exist in the requested scope.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Aggregate version, revision target, state transition or idempotency conflict.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: The command fields or scheduling policy are invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   securitySchemes:
     EditionBffServiceToken:
@@ -148,6 +363,100 @@ components:
         audience edition-editorial-api, editorial:write scope, unique jti,
         exp <= 60 seconds after iat. Java consumes each jti once in PostgreSQL.
   schemas:
+    PublishedArticlePage:
+      type: object
+      additionalProperties: false
+      required: [items, publicationEpoch]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublishedArticle"
+        publicationEpoch:
+          type: integer
+          format: int64
+          minimum: 0
+    PublishedArticle:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - slug
+        - brand
+        - title
+        - dek
+        - category
+        - tags
+        - galleryImages
+        - heroImage
+        - heroAlt
+        - imageCredit
+        - author
+        - publishedAt
+        - updatedAt
+        - readMinutes
+        - featured
+        - status
+        - body
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        brand:
+          type: string
+        title:
+          type: string
+        dek:
+          type: string
+        category:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        galleryImages:
+          type: array
+          items:
+            $ref: "#/components/schemas/GalleryImage"
+        heroImage:
+          type: string
+        heroAlt:
+          type: string
+        imageCredit:
+          type: string
+        author:
+          $ref: "#/components/schemas/PublishedAuthor"
+        publishedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        readMinutes:
+          type: integer
+        featured:
+          type: boolean
+        status:
+          type: string
+          const: PUBLISHED
+        body:
+          type: string
+    PublishedAuthor:
+      type: object
+      additionalProperties: false
+      required: [name, slug, role, bio, avatar]
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        role:
+          type: string
+        bio:
+          type: string
+        avatar:
+          type: string
     SaveRevisionRequest:
       type: object
       additionalProperties: false
@@ -285,6 +594,112 @@ components:
         contentHash:
           type: string
           pattern: "^[0-9a-f]{64}$"
+        replayed:
+          type: boolean
+    CreateArticleCommand:
+      type: object
+      additionalProperties: false
+      required: [idempotencyKey, content]
+      properties:
+        idempotencyKey:
+          type: string
+          minLength: 1
+          maxLength: 160
+        content:
+          $ref: "#/components/schemas/ArticleRevisionContent"
+    CreateArticleResult:
+      type: object
+      additionalProperties: false
+      required:
+        - articleId
+        - revisionId
+        - revisionNumber
+        - aggregateVersion
+        - status
+        - contentHash
+        - replayed
+      properties:
+        articleId:
+          type: string
+        revisionId:
+          type: string
+        revisionNumber:
+          type: integer
+        aggregateVersion:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [DRAFT, REVIEW, SCHEDULED, PUBLISHED, ARCHIVED]
+        contentHash:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        replayed:
+          type: boolean
+    EditorialWorkflowCommand:
+      type: object
+      additionalProperties: false
+      required: [targetRevisionId, expectedAggregateVersion, idempotencyKey, action]
+      properties:
+        targetRevisionId:
+          type: string
+          minLength: 1
+        expectedAggregateVersion:
+          type: integer
+          format: int64
+          minimum: 1
+        idempotencyKey:
+          type: string
+          minLength: 1
+          maxLength: 160
+        action:
+          type: string
+          enum:
+            - SUBMIT_FOR_REVIEW
+            - REQUEST_CHANGES
+            - APPROVE_REVISION
+            - REJECT_REVISION
+            - PUBLISH_NOW
+            - SCHEDULE
+            - CANCEL_SCHEDULE
+            - UNPUBLISH
+            - ARCHIVE
+            - RESTORE
+        scheduledAt:
+          type: [string, "null"]
+          format: date-time
+        note:
+          type: [string, "null"]
+          maxLength: 1000
+    WorkflowCommandResult:
+      type: object
+      additionalProperties: false
+      required:
+        - articleId
+        - status
+        - aggregateVersion
+        - currentRevisionId
+        - eventType
+        - replayed
+      properties:
+        articleId:
+          type: string
+        status:
+          type: string
+          enum: [DRAFT, REVIEW, SCHEDULED, PUBLISHED, ARCHIVED]
+        aggregateVersion:
+          type: integer
+          format: int64
+        currentRevisionId:
+          type: string
+        approvedRevisionId:
+          type: [string, "null"]
+        scheduledRevisionId:
+          type: [string, "null"]
+        publishedRevisionId:
+          type: [string, "null"]
+        eventType:
+          type: string
         replayed:
           type: boolean
     ApiError:

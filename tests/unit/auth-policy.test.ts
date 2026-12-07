@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDemoAuthenticationAllowed } from "@/lib/auth-policy";
+import { isDemoAuthenticationAllowed, isSessionRevocationEnabled } from "@/lib/auth-policy";
 
 describe("demo authentication policy", () => {
   it("allows local demo identities during development and tests", () => {
@@ -15,5 +15,19 @@ describe("demo authentication policy", () => {
 
   it("allows demo identities only when both Render Free demo gates are explicit", () => {
     expect(isDemoAuthenticationAllowed("production", "true", "true")).toBe(true);
+  });
+});
+
+describe("database session revocation policy", () => {
+  it("remains disabled unless explicitly enabled", () => {
+    expect(isSessionRevocationEnabled("false", "true")).toBe(false);
+    expect(isSessionRevocationEnabled(undefined, "true")).toBe(false);
+  });
+
+  it("requires the PostgreSQL repository before enabling revocation", () => {
+    expect(() => isSessionRevocationEnabled("true", "false")).toThrow(
+      "Database session revocation requires EDITION_USE_DB=true.",
+    );
+    expect(isSessionRevocationEnabled("true", "true")).toBe(true);
   });
 });

@@ -3,7 +3,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import type { SessionUser, UserRole } from "@/lib/types";
-import { isDemoAuthenticationAllowed } from "@/lib/auth-policy";
+import { isDemoAuthenticationAllowed, isSessionRevocationEnabled } from "@/lib/auth-policy";
 
 const COOKIE = "edition_session";
 const DEV_SECRET = "local-edition-development-secret-change-before-deployment";
@@ -77,13 +77,63 @@ export async function authenticateCredentials(email: string, password: string): 
   return account ? { id: account.id, email: account.email, name: account.name, role: account.role } : null;
 }
 
+function isDatabaseSessionRevocationEnabled() {
+  return isSessionRevocationEnabled();
+}
+
+async function verifySessionToken(token: string) {
+  return jwtVerify(token, getSessionSecret(), { algorithms: ["HS256"] });
+}
+
 export async function createSession(user: SessionUser) {
-  const token = await new SignJWT({ ...user })
+  const revocable = isDatabaseSessionRevocationEnabled();
+  const sessionId = revocable ? randomBytes(32).toString("base64url") : undefined;
+  const expiresAt = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const store = await cookies();
+  let previousSessionId: string | undefined;
+
+  if (revocable) {
+    const previousToken = store.get(COOKIE)?.value;
+    if (previousToken) {
+      try {
+        const { payload } = await verifySessionToken(previousToken);
+        if (payload.id === user.id && typeof payload.sid === "string") {
+          previousSessionId = payload.sid;
+        }
+      } catch {
+        // An invalid or expired prior cookie is not a source of authority.
+      }
+    }
+  }
+
+  const builder = new SignJWT({ ...user, ...(sessionId ? { sid: sessionId } : {}) })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("8h")
-    .sign(getSessionSecret());
-  const store = await cookies();
+    .setExpirationTime("8h");
+  const token = await builder.sign(getSessionSecret());
+
+  if (revocable && sessionId) {
+    const { prisma } = await import("@/lib/prisma");
+    await prisma.$transaction(async (tx) => {
+      let rotatedFromSessionId: string | null = null;
+      if (previousSessionId) {
+        const revoked = await tx.$executeRawUnsafe(
+          'UPDATE "UserSession" SET "revokedAt" = COALESCE("revokedAt", CURRENT_TIMESTAMP) WHERE "id" = $1 AND "userId" = $2 AND "revokedAt" IS NULL',
+          previousSessionId,
+          user.id,
+        );
+        if (revoked === 1) rotatedFromSessionId = previousSessionId;
+      }
+      await tx.$executeRawUnsafe(
+        'INSERT INTO "UserSession" ("id", "userId", "expiresAt", "rotatedFromSessionId") VALUES ($1, $2, $3, $4)',
+        sessionId,
+        user.id,
+        expiresAt,
+        rotatedFromSessionId,
+      );
+    });
+  }
+
   store.set(COOKIE, token, {
     httpOnly: true,
     secure: process.env.COOKIE_SECURE === "true" || (process.env.NODE_ENV === "production" && process.env.COOKIE_SECURE !== "false"),
@@ -97,13 +147,27 @@ export async function getSession(): Promise<SessionUser | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   try {
-    const { payload } = await jwtVerify(token, getSessionSecret(), { algorithms: ["HS256"] });
+    const { payload } = await verifySessionToken(token);
     if (
       typeof payload.id !== "string" ||
       typeof payload.email !== "string" ||
       typeof payload.name !== "string" ||
       !["AUTHOR", "EDITOR", "ADMIN"].includes(String(payload.role))
     ) return null;
+
+    if (isDatabaseSessionRevocationEnabled()) {
+      if (typeof payload.sid !== "string" || payload.sid.length < 32 || payload.sid.length > 128) {
+        return null;
+      }
+      const { prisma } = await import("@/lib/prisma");
+      const activeSessions = await prisma.$queryRawUnsafe<Array<{ id: string }>>(
+        'SELECT "id" FROM "UserSession" WHERE "id" = $1 AND "userId" = $2 AND "revokedAt" IS NULL AND "expiresAt" > CURRENT_TIMESTAMP LIMIT 1',
+        payload.sid,
+        payload.id,
+      );
+      if (activeSessions.length !== 1) return null;
+    }
+
     return {
       id: payload.id,
       email: payload.email,
@@ -111,14 +175,39 @@ export async function getSession(): Promise<SessionUser | null> {
       role: payload.role as UserRole,
     };
   } catch {
+    // Fail closed on JWT errors and session-store outages. Never accept a
+    // database-backed token when its revocation status cannot be confirmed.
     return null;
   }
 }
 
 export async function clearSession() {
-  (await cookies()).delete(COOKIE);
-}
+  const store = await cookies();
+  const token = store.get(COOKIE)?.value;
+  let revocationError: unknown;
 
+  if (token) {
+    try {
+      if (isDatabaseSessionRevocationEnabled()) {
+        const { payload } = await verifySessionToken(token);
+        if (typeof payload.sid === "string") {
+          const { prisma } = await import("@/lib/prisma");
+          await prisma.$executeRawUnsafe(
+            'UPDATE "UserSession" SET "revokedAt" = COALESCE("revokedAt", CURRENT_TIMESTAMP) WHERE "id" = $1 AND "revokedAt" IS NULL',
+            payload.sid,
+          );
+        }
+      }
+    } catch (error) {
+      revocationError = error;
+    }
+  }
+
+  store.delete(COOKIE);
+  if (revocationError) {
+    throw new Error("The session cookie was cleared, but database revocation could not be confirmed.");
+  }
+}
 export function canPublish(role: UserRole) {
   return role === "EDITOR" || role === "ADMIN";
 }
