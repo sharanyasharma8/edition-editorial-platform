@@ -42,7 +42,7 @@ class FlywayCleanDatabaseTest {
 
         Integer successfulMigrations = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
-                FROM flyway_schema_history
+                FROM public.flyway_schema_history
                 WHERE success = TRUE AND version IN ('1', '2')
                 """, Integer.class);
 
