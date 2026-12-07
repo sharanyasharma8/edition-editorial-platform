@@ -363,7 +363,7 @@ public class CreateArticleCommandService {
                     )
                     VALUES (
                         ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?::jsonb,
-                        1, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP
+                        1, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP
                     )
                     """);
             statement.setString(1, revisionId);
