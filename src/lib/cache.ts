@@ -1,4 +1,5 @@
 import "server-only";
+import { createHmac } from "node:crypto";
 import Redis from "ioredis";
 
 let redis: Redis | null | undefined;
@@ -50,6 +51,16 @@ export interface RateLimitResult {
   unavailable?: boolean;
 }
 
+function fingerprintRateLimitKey(key: string): string {
+  const secret = process.env.RATE_LIMIT_HASH_SECRET || process.env.SESSION_SECRET;
+  if (process.env.NODE_ENV === "production" && (!secret || secret.length < 32)) {
+    throw new Error("A stable 32-character session or rate-limit hash secret is required.");
+  }
+  return createHmac("sha256", secret || "edition-local-rate-limit-key")
+    .update(key, "utf8")
+    .digest("hex");
+}
+
 async function consumePostgresRateLimit(
   key: string,
   limit: number,
@@ -90,7 +101,13 @@ async function consumePostgresRateLimit(
       // Redis service or a separate scheduled worker.
       await tx.$executeRaw`
         DELETE FROM "RateLimitBucket"
-        WHERE "expiresAt" <= CURRENT_TIMESTAMP AND "key" <> ${key}
+        WHERE "key" IN (
+          SELECT "key"
+          FROM "RateLimitBucket"
+          WHERE "expiresAt" <= CURRENT_TIMESTAMP AND "key" <> ${key}
+          ORDER BY "expiresAt"
+          LIMIT 100
+        )
       `;
       return rows[0];
     });
@@ -115,6 +132,14 @@ export async function consumeRateLimit(
   limit: number,
   windowSeconds: number,
 ): Promise<RateLimitResult> {
+  let storageKey: string;
+  try {
+    storageKey = fingerprintRateLimitKey(key);
+  } catch (error) {
+    console.error("[edition] Rate-limit key protection is not configured.", error);
+    return { allowed: false, remaining: 0, retryAfterSeconds: windowSeconds, unavailable: true };
+  }
+
   const client = getRedis();
   const allowLocalFallback = process.env.NODE_ENV !== "production" || process.env.ENABLE_DEMO_AUTH === "true";
   if (client) {
@@ -123,7 +148,7 @@ export async function consumeRateLimit(
       const result = await client.eval(
         "local count = redis.call('INCR', KEYS[1]); if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; local ttl = redis.call('TTL', KEYS[1]); return {count, ttl}",
         1,
-        `edition:ratelimit:${key}`,
+        `edition:ratelimit:${storageKey}`,
         String(windowSeconds),
       ) as [number, number];
       return {
@@ -134,7 +159,7 @@ export async function consumeRateLimit(
     } catch (error) {
       console.warn("[edition] Redis rate limiter unavailable.", error);
       if (process.env.NODE_ENV === "production" && process.env.EDITION_USE_DB === "true") {
-        return consumePostgresRateLimit(key, limit, windowSeconds);
+        return consumePostgresRateLimit(storageKey, limit, windowSeconds);
       }
       if (!allowLocalFallback) return { allowed: false, remaining: 0, retryAfterSeconds: windowSeconds, unavailable: true };
     }
