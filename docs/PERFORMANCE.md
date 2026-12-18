@@ -19,7 +19,7 @@
 
 ## Lighthouse lab measurements
 
-The latest main-branch CI run 47863530179 (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179) published 12 Lighthouse reports across the four configured reader routes:
+The latest main-branch CI run 47863530179 (Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179) published 12 Lighthouse reports across the four configured reader routes:
 
 | Metric | Observed range |
 |---|---:|
@@ -28,7 +28,7 @@ The latest main-branch CI run 47863530179 (Link:https://github.com/sharanyasharm
 | Best Practices | 100 |
 | SEO | 100 |
 
-Download/view the 12-report CI artifact (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179/artifacts/16078129220).
+Download/view the 12-report CI artifact (Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179/artifacts/16078129220).
 
 These are repeated desktop lab measurements from the CI environment. They are not field Core Web Vitals, real-user INP, a guarantee for all devices/networks, or a formal WCAG conformance assessment. No field LCP/INP/CLS, independent screen-reader audit, or keyboard-only Studio review has been recorded. Do not represent the lab accessibility scores as WCAG certification.
 

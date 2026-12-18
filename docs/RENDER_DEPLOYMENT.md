@@ -20,7 +20,7 @@ The deployment deliberately avoids Render Postgres (free databases expire after 
 ## Deploy from GitHub
 
 1. Merge the Render-readiness pull request into `main`, or select the branch that contains `render.yaml` when creating the Blueprint.
-2. Sign in to Render (Link:https://render.com/).
+2. Sign in to Render (Link: https://render.com/).
 3. In the Dashboard, select New → Blueprint and connect the GitHub repository `sharanyasharma8/edition-editorial-platform`.
 4. Use the `render.yaml` Blueprint path. Render reads the Blueprint and shows the single service it will create. Confirm it is named `edition-editorial-platform`, in Singapore, on the Free plan. It must not create a database, Key Value store, worker, or cron service.
 5. Render generates `SESSION_SECRET`. Supply unique, long passwords for the `DEMO_EDITOR_PASSWORD` and `DEMO_AUTHOR_PASSWORD` private sync prompts. The account emails are `editor@edition.studio` and `author@edition.studio`. Never commit these values.
@@ -46,7 +46,7 @@ The health endpoint intentionally marks database, Redis, and the separate AI ser
 - The filesystem is ephemeral. CMS edits, revisions, media uploads and manifests can disappear when the service spins down, restarts or redeploys. Treat them as resettable demo data only.
 - There is no durable database, shared cache, persistent disk, background worker, or scheduled-publishing job. Stories marked Scheduled will not publish automatically in this profile.
 - Render may restart Free services at any time. Do not use the service for real customer accounts or important editorial data.
-- Render's Free plan is intended for exploration and hobby projects, not production applications. Check the current Free instance documentation (Link:https://render.com/docs/free) before deploying; limits can change.
+- Render's Free plan is intended for exploration and hobby projects, not production applications. Check the current Free instance documentation (Link: https://render.com/docs/free) before deploying; limits can change.
 
 ## Optional Neon Free database profile
 
@@ -67,8 +67,8 @@ This profile provisions one Render Free Node web service and expects you to supp
 
 ### Important limitations of the no-cost profile
 
-- Neon Free currently lists 1 GB of database storage and 100 compute-unit hours per project per month. Its compute scales to zero after five minutes idle; the first request after idle may incur a cold start. Quota exhaustion can suspend database connectivity until the usage period resets. Check the Neon plan limits (Link:https://neon.com/docs/introduction/plans) before deployment.
-- The Neon Free history/instant-restore window is limited. Maintain your own logical export (for example, `pg_dump`) outside the project after important changes; do not treat the free tier as an archival backup service. See Neon backup and restore (Link:https://neon.com/docs/manage/backup-restore).
+- Neon Free currently lists 1 GB of database storage and 100 compute-unit hours per project per month. Its compute scales to zero after five minutes idle; the first request after idle may incur a cold start. Quota exhaustion can suspend database connectivity until the usage period resets. Check the Neon plan limits (Link: https://neon.com/docs/introduction/plans) before deployment.
+- The Neon Free history/instant-restore window is limited. Maintain your own logical export (for example, `pg_dump`) outside the project after important changes; do not treat the free tier as an archival backup service. See Neon backup and restore (Link: https://neon.com/docs/manage/backup-restore).
 - Render's web filesystem remains ephemeral. With no S3-compatible bucket, small media uploads are stored as PostgreSQL `BYTEA` data through the existing media route, and are served from the database. The image cap remains 5 MB per file; stored bytes count against the Neon database quota. The optional S3 adapter remains available for larger or higher-volume media needs.
 - Scheduled articles are not published automatically in this profile. The Java scheduler/outbox workers are not deployed.
 - The public reader and CMS writer still use Prisma. Java BFF clients and the Java immutable reader remain disabled.

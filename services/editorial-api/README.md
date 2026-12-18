@@ -235,7 +235,7 @@ backfill and re-enabled before the migration commits.
 
 ## Final merged-main CI verification — 7 December 2026
 
-Java CI run 47852186761 (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761)
+Java CI run 47852186761 (Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761)
 passed the H2/unit and PostgreSQL-enabled phases. PostgreSQL reported
 83 tests, zero failures, zero errors and zero skips, including create-draft,
 revision-save, workflow commands, scheduler/outbox workers, public reader
