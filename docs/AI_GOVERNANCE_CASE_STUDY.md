@@ -51,9 +51,9 @@ Separate CMS editorial workflow
 
 ### 2.1 Approved corpus and retrieval
 
-The runtime first loads [`services/ai/app/corpus.json`](../services/ai/app/corpus.json). It contains a small, checked-in set of five editorial examples with stable IDs, slugs, brand labels, titles and excerpts. The Docker image also copies `src/data/articles.json` to `/app/content/articles.json` as a fallback corpus path if the primary file is absent.
+The runtime first loads `services/ai/app/corpus.json` (Link: ../services/ai/app/corpus.json). It contains a small, checked-in set of five editorial examples with stable IDs, slugs, brand labels, titles and excerpts. The Docker image also copies `src/data/articles.json` to `/app/content/articles.json` as a fallback corpus path if the primary file is absent.
 
-The current retriever in [`services/ai/app/main.py`](../services/ai/app/main.py) filters candidates to the request's brand and ranks them using token overlap (intersection divided by union). The default retrieval path is keyword-based. When OpenAI mode, operator enablement, editor/admin authorization, per-request consent and an API key are all present, the service may use OpenAI embeddings to rank the same-brand corpus; embedding failures fall back to keyword retrieval.
+The current retriever in `services/ai/app/main.py` (Link: ../services/ai/app/main.py) filters candidates to the request's brand and ranks them using token overlap (intersection divided by union). The default retrieval path is keyword-based. When OpenAI mode, operator enablement, editor/admin authorization, per-request consent and an API key are all present, the service may use OpenAI embeddings to rank the same-brand corpus; embedding failures fall back to keyword retrieval.
 
 Meaning of “approved”: corpus membership is trusted because the records are checked into the repository and supplied as the service's internal corpus. There is no runtime approval-status field, live CMS ingestion pipeline, permission-aware index or editorial corpus-management workflow. The current five-record corpus is a demonstration trust set, not a production content index.
 
@@ -77,7 +77,7 @@ Meaning of “approved”: corpus membership is trusted because the records are 
 
 ## 4. External-processing consent
 
-The browser checkbox in [`AIWorkbench.tsx`](../src/components/AIWorkbench.tsx) starts unchecked. It sends `allowExternalProcessing` as a request field; it is not a browser-only preference that can bypass server policy.
+The browser checkbox in `AIWorkbench.tsx` (Link: ../src/components/AIWorkbench.tsx) starts unchecked. It sends `allowExternalProcessing` as a request field; it is not a browser-only preference that can bypass server policy.
 
 For provider-backed package and stream requests, the web proxy now requires all of the following before making the internal AI-service request:
 

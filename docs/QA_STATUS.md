@@ -3,32 +3,32 @@
 Snapshot date: 7 December 2026  
 Default/release branch: `main`  
 Edition 2.0 merge commit: `bcc102f109ec80dc4c78a2a5d7104650a8bbc8eb`  
-Merged Java/Flyway foundation PR: #4 — Java/Flyway migration foundation (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/pull/4)  
-Merged Edition 2.0 workflow/reader PR: #5 — Edition 2.0 workflow and immutable reader (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/pull/5)
+Merged Java/Flyway foundation PR: #4 — Java/Flyway migration foundation (Link:https://github.com/sharanyasharma8/edition-editorial-platform/pull/4)  
+Merged Edition 2.0 workflow/reader PR: #5 — Edition 2.0 workflow and immutable reader (Link:https://github.com/sharanyasharma8/edition-editorial-platform/pull/5)
 
 ## Current release status
 
 PR #5 is merged into main. The merged changes add transactional Java create-draft, revision-save and editorial workflow commands; Flyway V1–V9; the public immutable revision reader; gated Next.js reader adapters; opt-in database session revocation; and opt-in scheduler/outbox workers. The PR did not switch the live CMS routes, active reader, or Render Free demo to Java. Next.js/Prisma remains the active application writer and reader. No dual writes were introduced.
 
-The AI governance and external-processing consent work from PR #1, CI fixes from PR #2, Render Free deployment from PR #3, and the Java foundation from PR #4 are also merged. Follow-up PR #6 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/pull/6) is open for free-tier persistence and AI/security readiness; it is not merged or deployed.
+The AI governance and external-processing consent work from PR #1, CI fixes from PR #2, Render Free deployment from PR #3, and the Java foundation from PR #4 are also merged. Follow-up PR #6 (Link:https://github.com/sharanyasharma8/edition-editorial-platform/pull/6) is open for free-tier persistence and AI/security readiness; it is not merged or deployed.
 
 ### Open free-tier readiness PR #6
 
 PR #6 adds an optional Render Free + Neon Free PostgreSQL profile while preserving the existing local-JSON Render demo. This is a Next.js/Prisma persistence path, not the Java writer/reader cutover. The branch adds PostgreSQL-backed shared rate limits, database-stored small media uploads (up to the existing 5 MB per-file cap), a seed-only read mode for static generation, single-use external-AI consent, production-default AI sidecar authentication, Flyway V10/V11 compatibility migrations, and incremental media-blob reconciliation evidence.
 
-The PR branch CI has verified Java/Flyway V1–V11 clean install and synthetic populated upgrade (83 PostgreSQL tests, zero failures/errors/skips), web TypeScript/ESLint/unit tests/Next production build, Storybook, AI contract/evaluation and both free-only Render Blueprint validators. PostgreSQL browser E2E without Redis, Lighthouse and Docker Compose were still in progress at the time of this snapshot. See PR #6 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/pull/6) for current check state.
+The PR branch CI has verified Java/Flyway V1–V11 clean install and synthetic populated upgrade (83 PostgreSQL tests, zero failures/errors/skips), web TypeScript/ESLint/unit tests/Next production build, Storybook, AI contract/evaluation and both free-only Render Blueprint validators. PostgreSQL browser E2E without Redis, Lighthouse and Docker Compose were still in progress at the time of this snapshot. See PR #6 (Link:https://github.com/sharanyasharma8/edition-editorial-platform/pull/6) for current check state.
 
 The Neon profile requires a direct/unpooled PostgreSQL URL for Prisma Migrate, has Free-tier capacity/availability limits, and is not a production availability or recovery guarantee. No Neon project has been provisioned or populated and no existing live database has been migrated.
 
 ### Latest main-branch verification
 
-Main-branch CI run 47863530179 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179) completed with 8/8 jobs successful on main commit `6fcdddf090e2d8df90b0675231b7cdb8e74f70a7`. It passed web TypeScript, ESLint, unit tests and production build; Storybook; Docker Compose readiness, seeded editor authentication and published-only GraphQL; AI contract/evaluation; Render Blueprint validation; live Render health and public-route smoke; PostgreSQL browser E2E (9/9); and Lighthouse lab measurements. This is the latest main-branch verification after the release documentation and environment-default updates.
+Main-branch CI run 47863530179 (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179) completed with 8/8 jobs successful on main commit `6fcdddf090e2d8df90b0675231b7cdb8e74f70a7`. It passed web TypeScript, ESLint, unit tests and production build; Storybook; Docker Compose readiness, seeded editor authentication and published-only GraphQL; AI contract/evaluation; Render Blueprint validation; live Render health and public-route smoke; PostgreSQL browser E2E (9/9); and Lighthouse lab measurements. This is the latest main-branch verification after the release documentation and environment-default updates.
 
 ### Final merged PR #5 verification
 
-Java/PostgreSQL CI run 47852186761 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761) passed on the final PR head `46ff8dbcd4f272d79021658862f5f1aa9bafe7f4`. The PostgreSQL-enabled Maven phase ran 83 tests with zero failures, zero errors and zero skips. It covered create-draft, immutable revision saves, workflow transitions, scheduled publication, outbox/cache epochs, public reader queries, V1–V9 clean migration, populated synthetic legacy upgrade, token replay protection and service metadata.
+Java/PostgreSQL CI run 47852186761 (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761) passed on the final PR head `46ff8dbcd4f272d79021658862f5f1aa9bafe7f4`. The PostgreSQL-enabled Maven phase ran 83 tests with zero failures, zero errors and zero skips. It covered create-draft, immutable revision saves, workflow transitions, scheduled publication, outbox/cache epochs, public reader queries, V1–V9 clean migration, populated synthetic legacy upgrade, token replay protection and service metadata.
 
-Full application CI run 47852186850 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850) completed successfully for every applicable job:
+Full application CI run 47852186850 (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850) completed successfully for every applicable job:
 - Web TypeScript, ESLint, unit tests and Next.js production build: PASS
 - Storybook production build: PASS
 - Docker Compose smoke with PostgreSQL, Redis, AI and web: PASS
@@ -36,7 +36,7 @@ Full application CI run 47852186850 (Link: Link: https://github.com/sharanyashar
 - Render Free Blueprint validation: PASS
 - PostgreSQL browser E2E: PASS — 9/9
 - Lighthouse lab measurements: PASS — 12 samples
-- PR-only live Render health/reader smoke: SKIPPED by workflow design; the separate merged-main run 47823907186 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47823907186) had already verified the live Render health profile and HTTP 200 responses for both THE EDIT and FORM routes.
+- PR-only live Render health/reader smoke: SKIPPED by workflow design; the separate merged-main run 47823907186 (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47823907186) had already verified the live Render health profile and HTTP 200 responses for both THE EDIT and FORM routes.
 
 The 83-test PostgreSQL phase is the acceptance result; the preceding H2/unit phase also discovers the same 83 tests but skips the PostgreSQL-specific scenarios by design. The PostgreSQL-enabled phase then executes all 83 with no skips.
 
@@ -50,7 +50,7 @@ The Render Free profile defines exactly one Singapore-region Node web service. I
 
 ## Historical verified baseline
 
-GitHub Actions run #46646464750 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46646464750) passed all seven jobs on commit `706e3dc8a6bf318955a81677d4f7aa5a3ce3f1e8`, before the Render-specific deployment changes:
+GitHub Actions run #46646464750 (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46646464750) passed all seven jobs on commit `706e3dc8a6bf318955a81677d4f7aa5a3ce3f1e8`, before the Render-specific deployment changes:
 
 | Check | Historical result | Evidence |
 |---|---|---|
@@ -62,7 +62,7 @@ GitHub Actions run #46646464750 (Link: Link: https://github.com/sharanyasharma8/
 | Browser E2E against PostgreSQL | PASS — 9/9 | PostgreSQL migrations/seeding, repeat-seed password preservation, and all nine Playwright tests passed. |
 | Lighthouse lab measurements | PASS | Twelve desktop samples across four reader routes: Performance 98–100, Accessibility 98–100, Best Practices 100 and SEO 100. |
 
-Lighthouse artifact: JSON and HTML reports (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46646464750/artifacts/15488466388). These are desktop lab measurements, not field Core Web Vitals or formal WCAG 2.2 AA certification.
+Lighthouse artifact: JSON and HTML reports (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/46646464750/artifacts/15488466388). These are desktop lab measurements, not field Core Web Vitals or formal WCAG 2.2 AA certification.
 
 ## Render-specific implementation checks
 
@@ -77,7 +77,7 @@ Lighthouse artifact: JSON and HTML reports (Link: Link: https://github.com/shara
 
 ## Deployment status
 
-Deployed and owner-verified on Render Free. Public URL: Link: https://edition-editorial-platform.onrender.com (Link: Link: https://edition-editorial-platform.onrender.com).
+Deployed and owner-verified on Render Free. Public URL: Link: https://edition-editorial-platform.onrender.com (Link:https://edition-editorial-platform.onrender.com).
 
 Evidence supplied by the project owner on 1 December 2026:
 
@@ -135,7 +135,7 @@ python evaluate.py
 ## Historical Edition 2.0 migration snapshot — before PR #5 (7 December 2026)
 
 Merged source branch: `architecture/edition-2.0-foundation`  
-Merged PR: #4 — Java/Flyway migration foundation (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/pull/4)  
+Merged PR: #4 — Java/Flyway migration foundation (Link:https://github.com/sharanyasharma8/edition-editorial-platform/pull/4)  
 Release branch at that historical snapshot: `main`  
 Main commit at that historical snapshot: `803902a4d1dd92af8ea17ec1e64c72e869cc23ea`  
 Java foundation CI head: `529008d10e0d53f2c81ce2511c14be5cb103a3c6`  
@@ -170,7 +170,7 @@ PR #4 and PR #3: merged and closed.
 
 ### Verified Java/Flyway evidence
 
-Java CI run 47822844567 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47822844567) passed on the final pre-merge Java foundation head `529008d10e0d53f2c81ce2511c14be5cb103a3c6`.
+Java CI run 47822844567 (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47822844567) passed on the final pre-merge Java foundation head `529008d10e0d53f2c81ce2511c14be5cb103a3c6`.
 
 The PostgreSQL-enabled Maven execution reported 55 tests, zero failures, zero errors and zero skips. It includes:
 - 10 PostgreSQL revision-save command scenarios;
@@ -187,7 +187,7 @@ The same run applied V1–V7 to the clean PostgreSQL schema and upgraded the pop
 
 ### Verified full application CI evidence
 
-Main-branch full application CI run 47823907186 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47823907186) completed with 8/8 jobs successful on merged release commit `803902a`. The additional eighth job checks the live Render health profile and both public publication routes.
+Main-branch full application CI run 47823907186 (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47823907186) completed with 8/8 jobs successful on merged release commit `803902a`. The additional eighth job checks the live Render health profile and both public publication routes.
 
 | Job | Result | Exact verification |
 |---|---|---|
@@ -199,11 +199,11 @@ Main-branch full application CI run 47823907186 (Link: Link: https://github.com/
 | Browser E2E against PostgreSQL | PASS — 9/9 | PostgreSQL migration, seed, repeat-seed password-preservation check, Next build, Chromium install and all nine Playwright tests passed. |
 | Lighthouse lab measurements | PASS | Twelve desktop samples across four reader routes, three samples per route. |
 
-Vitest coverage caveat: the suite passed, but the V8 aggregate report shows 7.87% statements, 88.09% branches and 80.76% functions across the collected source set. The CI step does not enforce a global statement-coverage threshold; 7.87% is not broad application coverage and should not be presented as such. Coverage artifact: edition-unit-coverage (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47818083228/artifacts/16058726667).
+Vitest coverage caveat: the suite passed, but the V8 aggregate report shows 7.87% statements, 88.09% branches and 80.76% functions across the collected source set. The CI step does not enforce a global statement-coverage threshold; 7.87% is not broad application coverage and should not be presented as such. Coverage artifact: edition-unit-coverage (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47818083228/artifacts/16058726667).
 
-Lighthouse measurements: all 12 samples scored 100 for Performance, Best Practices and SEO. The two publication homepages scored 98 for Accessibility; the two article pages scored 100. These are repeatable local desktop lab samples, not field Core Web Vitals or formal WCAG 2.2 AA certification. Reports: edition-lighthouse-reports (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47818083228/artifacts/16058832777).
+Lighthouse measurements: all 12 samples scored 100 for Performance, Best Practices and SEO. The two publication homepages scored 98 for Accessibility; the two article pages scored 100. These are repeatable local desktop lab samples, not field Core Web Vitals or formal WCAG 2.2 AA certification. Reports: edition-lighthouse-reports (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47818083228/artifacts/16058832777).
 
-Playwright and Compose artifacts: PostgreSQL Playwright results (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47818083228/artifacts/16059340384) and Compose service logs (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47818083228/artifacts/16058003016).
+Playwright and Compose artifacts: PostgreSQL Playwright results (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47818083228/artifacts/16059340384) and Compose service logs (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47818083228/artifacts/16058003016).
 
 ### Resolved CI defects
 
@@ -233,7 +233,7 @@ PR #4 and PR #5 are merged. The Java workflow/reader implementation is now in ma
 ## PR #5 — Edition 2.0 domain parity and immutable reader (7 December 2026)
 
 Branch: `architecture/edition-2.0-workflow-parity`  
-PR: #5 — transactional workflow command parity (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/pull/5)  
+PR: #5 — transactional workflow command parity (Link:https://github.com/sharanyasharma8/edition-editorial-platform/pull/5)  
 Status: merged into main; not deployed as the active writer/reader. Current product reader and writer remain Next.js/Prisma.
 
 ### Implemented and CI-verified on the PR branch
@@ -250,11 +250,11 @@ Status: merged into main; not deployed as the active writer/reader. Current prod
 
 ### Latest Java evidence
 
-Java CI run 47852186761 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761) passed the H2/unit and PostgreSQL phases. The PostgreSQL-enabled phase reported 83 tests, zero failures, zero errors and zero skips. This includes five reader service/HTTP integration scenarios, seven create-draft scenarios, ten revision-save scenarios, thirteen workflow scenarios, three scheduler/outbox scenarios, V1–V9 clean and populated-synthetic migration tests, and service-token authentication/replay tests.
+Java CI run 47852186761 (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761) passed the H2/unit and PostgreSQL phases. The PostgreSQL-enabled phase reported 83 tests, zero failures, zero errors and zero skips. This includes five reader service/HTTP integration scenarios, seven create-draft scenarios, ten revision-save scenarios, thirteen workflow scenarios, three scheduler/outbox scenarios, V1–V9 clean and populated-synthetic migration tests, and service-token authentication/replay tests.
 
 ### Latest full web evidence
 
-Full web CI run 47852186850 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850) passed every executed job:
+Full web CI run 47852186850 (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850) passed every executed job:
 
 | Job | Result |
 |---|---|
@@ -267,7 +267,7 @@ Full web CI run 47852186850 (Link: Link: https://github.com/sharanyasharma8/edit
 | Lighthouse lab measurements | PASS — 12 samples |
 | Live Render public health and reader smoke | SKIPPED on this PR run; the merged-main public smoke is separately verified |
 
-The Lighthouse samples scored 100 Performance, 100 Best Practices and 100 SEO on every route; Accessibility was 98 on the two publication homepages and 100 on the two article pages. These are repeated local desktop lab measurements, not field Core Web Vitals or a formal WCAG conformance audit. Lighthouse reports (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850/artifacts/16073582085).
+The Lighthouse samples scored 100 Performance, 100 Best Practices and 100 SEO on every route; Accessibility was 98 on the two publication homepages and 100 on the two article pages. These are repeated local desktop lab measurements, not field Core Web Vitals or a formal WCAG conformance audit. Lighthouse reports (Link:https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850/artifacts/16073582085).
 
 ### Remaining release gates — not demonstrated by CI
 
