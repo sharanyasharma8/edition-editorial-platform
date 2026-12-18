@@ -1,6 +1,6 @@
 # EDITION security threat model
 
-**Status:** engineering threat model; not a penetration-test report or security certification.
+Status: engineering threat model; not a penetration-test report or security certification.
 
 ## Assets and trust boundaries
 
@@ -33,18 +33,18 @@ Trust boundaries are the public reader browser, authenticated editor browser, Ne
 
 ## Required controls before Java command cutover
 
-1. **Identity:** keep the private Java service token restricted to trusted BFF calls. The verifier checks HS256, exact issuer/audience/scope, subject, issue time, expiry and a one-use JTI in PostgreSQL; it never accepts browser-supplied identity/role. The optional Next.js database-session issuance, per-request validation, same-user re-login replacement and logout revocation path is implemented, but must be enabled and verified on the real Flyway-adopted database before cutover. It requires `EDITION_USE_DB=true` and `EDITION_SESSION_REVOCATION_ENABLED=true`; sliding-expiry refresh and periodic rotation are not implemented. Preserve the existing scrypt password path.
-2. **Tenant authorization:** derive effective organization/publication permissions from persisted membership records on every command. Include cross-publication IDOR tests for article, revision, media, taxonomy and contributor IDs.
-3. **Workflow integrity:** the Java workflow commands now enforce submit/review, request-changes, approve/reject, publish/schedule/cancel, unpublish and archive/restore transitions. Publishing and scheduling require explicit approval of the exact current immutable revision; actor, decision, aggregate version, audit and outbox are persisted transactionally. Complete end-to-end integration through the active CMS routes remains a cutover gate.
-4. **Concurrency:** require an expected article/aggregate version, use optimistic locking, and return a stable conflict error code rather than overwriting concurrent edits.
-5. **CSRF and service authentication:** retain same-origin/CSRF checks for cookie-authenticated browser requests. The Next-to-Java revision path now uses a short-lived HS256 service token with issuer/audience/scope, expiry and PostgreSQL JTI replay protection. Extend the reviewed service identity pattern to future worker and command interfaces without allowing browser access to internal endpoints.
-6. **Content:** validate a strict block schema, bound body size and block count, render only safe text/known block types, and never enable arbitrary HTML without a reviewed sanitization policy.
-7. **Media:** verify file signatures, fully decode and re-encode images, constrain dimensions and decompression cost, scan where appropriate, enforce tenant-scoped reads, preserve per-asset alt text/credits and run orphan cleanup.
-8. **GraphQL:** enforce depth, complexity, timeouts, pagination and field-level public allow-lists. Test draft leakage via direct query, caching, search, sitemap and related content.
-9. **Abuse controls:** trust forwarded client addresses only from explicitly configured ingress proxies; test spoofed X-Forwarded-For, Redis outage and fixed-window/key bypass behavior.
-10. **Privacy:** redact authorization headers, cookies, password hashes, email addresses and draft bodies from logs, traces and exception payloads.
-11. **AI:** separate user consent from server permission; minimize and bound transmitted text; identify provider/model/purpose; keep an auditable consent receipt; evaluate prompt injection, source poisoning, unsupported claims and external-provider failure. The AI service must remain unable to publish.
-12. **Operational controls:** secrets rotation, dependency/container scanning, backup/restore tests, schema-change reviews and incident response runbooks.
+1. Identity: keep the private Java service token restricted to trusted BFF calls. The verifier checks HS256, exact issuer/audience/scope, subject, issue time, expiry and a one-use JTI in PostgreSQL; it never accepts browser-supplied identity/role. The optional Next.js database-session issuance, per-request validation, same-user re-login replacement and logout revocation path is implemented, but must be enabled and verified on the real Flyway-adopted database before cutover. It requires `EDITION_USE_DB=true` and `EDITION_SESSION_REVOCATION_ENABLED=true`; sliding-expiry refresh and periodic rotation are not implemented. Preserve the existing scrypt password path.
+2. Tenant authorization: derive effective organization/publication permissions from persisted membership records on every command. Include cross-publication IDOR tests for article, revision, media, taxonomy and contributor IDs.
+3. Workflow integrity: the Java workflow commands now enforce submit/review, request-changes, approve/reject, publish/schedule/cancel, unpublish and archive/restore transitions. Publishing and scheduling require explicit approval of the exact current immutable revision; actor, decision, aggregate version, audit and outbox are persisted transactionally. Complete end-to-end integration through the active CMS routes remains a cutover gate.
+4. Concurrency: require an expected article/aggregate version, use optimistic locking, and return a stable conflict error code rather than overwriting concurrent edits.
+5. CSRF and service authentication: retain same-origin/CSRF checks for cookie-authenticated browser requests. The Next-to-Java revision path now uses a short-lived HS256 service token with issuer/audience/scope, expiry and PostgreSQL JTI replay protection. Extend the reviewed service identity pattern to future worker and command interfaces without allowing browser access to internal endpoints.
+6. Content: validate a strict block schema, bound body size and block count, render only safe text/known block types, and never enable arbitrary HTML without a reviewed sanitization policy.
+7. Media: verify file signatures, fully decode and re-encode images, constrain dimensions and decompression cost, scan where appropriate, enforce tenant-scoped reads, preserve per-asset alt text/credits and run orphan cleanup.
+8. GraphQL: enforce depth, complexity, timeouts, pagination and field-level public allow-lists. Test draft leakage via direct query, caching, search, sitemap and related content.
+9. Abuse controls: trust forwarded client addresses only from explicitly configured ingress proxies; test spoofed X-Forwarded-For, Redis outage and fixed-window/key bypass behavior.
+10. Privacy: redact authorization headers, cookies, password hashes, email addresses and draft bodies from logs, traces and exception payloads.
+11. AI: separate user consent from server permission; minimize and bound transmitted text; identify provider/model/purpose; keep an auditable consent receipt; evaluate prompt injection, source poisoning, unsupported claims and external-provider failure. The AI service must remain unable to publish.
+12. Operational controls: secrets rotation, dependency/container scanning, backup/restore tests, schema-change reviews and incident response runbooks.
 
 ## Verification matrix
 
@@ -88,6 +88,6 @@ At this historical pre-PR #5 snapshot, the private Java revision-save endpoint a
 
 ## Current implementation verification after PR #5
 
-[Java/PostgreSQL CI run 47852186761](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761) passed the PostgreSQL-enabled phase with **83 tests, zero failures, zero errors and zero skips**. It covers create-draft, immutable revision-save, workflow transitions, scheduler/outbox behavior, immutable reader queries, V1–V9 migrations, BFF-token replay protection and database-session behavior.
+Java/PostgreSQL CI run 47852186761 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761) passed the PostgreSQL-enabled phase with 83 tests, zero failures, zero errors and zero skips. It covers create-draft, immutable revision-save, workflow transitions, scheduler/outbox behavior, immutable reader queries, V1–V9 migrations, BFF-token replay protection and database-session behavior.
 
-[Latest main-branch CI run 47863530179](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179) passed **8/8 jobs**, including the web production build, Docker Compose, PostgreSQL browser E2E (**9/9**), AI checks, Render Blueprint and live public health/route smoke. These results are CI evidence using disposable databases. They do not replace real-data reconciliation, a Java production deployment, authenticated live Studio verification, backup/restore rehearsal or independent security review.
+Latest main-branch CI run 47863530179 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179) passed 8/8 jobs, including the web production build, Docker Compose, PostgreSQL browser E2E (9/9), AI checks, Render Blueprint and live public health/route smoke. These results are CI evidence using disposable databases. They do not replace real-data reconciliation, a Java production deployment, authenticated live Studio verification, backup/restore rehearsal or independent security review.
