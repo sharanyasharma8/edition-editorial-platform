@@ -1,12 +1,12 @@
 # EDITION AI Governance Case Study
 
-**Scope:** implementation-level review of the AI editorial-assistant controls in this repository. This is a technical case study, not a privacy/legal assessment, model validation, security certification or production-readiness claim.
+Scope: implementation-level review of the AI editorial-assistant controls in this repository. This is a technical case study, not a privacy/legal assessment, model validation, security certification or production-readiness claim.
 
 ## 1. System purpose
 
 EDITION is a multi-brand editorial publishing prototype for THE EDIT (`edit`) and FORM (`form`). Its AI capability is an optional assistant for headline directions, summaries, tags, SEO descriptions, image-alt-text suggestions and related internal-story candidates. A separate streaming action returns a short writing note.
 
-The AI service is a FastAPI sidecar. It has no CMS write or publishing integration. The default provider is deterministic demo mode; an optional OpenAI adapter is available only when operator configuration and request-level controls permit external processing. The relevant design decision is recorded in [ADR 0003 — AI is an editorial assistant, never a publisher](./decisions/0003-human-approved-ai.md).
+The AI service is a FastAPI sidecar. It has no CMS write or publishing integration. The default provider is deterministic demo mode; an optional OpenAI adapter is available only when operator configuration and request-level controls permit external processing. The relevant design decision is recorded in ADR 0003 — AI is an editorial assistant, never a publisher (Link: ./decisions/0003-human-approved-ai.md).
 
 ## 2. Data flow and trust boundaries
 
@@ -55,25 +55,25 @@ The runtime first loads [`services/ai/app/corpus.json`](../services/ai/app/corpu
 
 The current retriever in [`services/ai/app/main.py`](../services/ai/app/main.py) filters candidates to the request's brand and ranks them using token overlap (intersection divided by union). The default retrieval path is keyword-based. When OpenAI mode, operator enablement, editor/admin authorization, per-request consent and an API key are all present, the service may use OpenAI embeddings to rank the same-brand corpus; embedding failures fall back to keyword retrieval.
 
-**Meaning of “approved”:** corpus membership is trusted because the records are checked into the repository and supplied as the service's internal corpus. There is no runtime approval-status field, live CMS ingestion pipeline, permission-aware index or editorial corpus-management workflow. The current five-record corpus is a demonstration trust set, not a production content index.
+Meaning of “approved”: corpus membership is trusted because the records are checked into the repository and supplied as the service's internal corpus. There is no runtime approval-status field, live CMS ingestion pipeline, permission-aware index or editorial corpus-management workflow. The current five-record corpus is a demonstration trust set, not a production content index.
 
 ### 2.2 Optional generation
 
-- **Demo mode:** returns deterministic suggestions derived from the submitted title, deck and brand. It does not call an LLM or embedding provider, even when an API key happens to be configured.
-- **OpenAI package mode:** sends the selected brief and retrieved source context to the configured OpenAI chat-completions endpoint. The brief is bounded in the request model; the generation prompt receives at most the first 6,000 characters of the draft body.
-- **Streaming writing note:** `/api/assistant/stream` and `/v1/editorial/stream` are a distinct free-text path. The provider-backed stream is consent-gated, but it does **not** run corpus retrieval, related-source resolution or the structured `EditorialPackage` schema. Treat it as an unverified writing note, not as a cited or schema-validated story package.
+- Demo mode: returns deterministic suggestions derived from the submitted title, deck and brand. It does not call an LLM or embedding provider, even when an API key happens to be configured.
+- OpenAI package mode: sends the selected brief and retrieved source context to the configured OpenAI chat-completions endpoint. The brief is bounded in the request model; the generation prompt receives at most the first 6,000 characters of the draft body.
+- Streaming writing note: `/api/assistant/stream` and `/v1/editorial/stream` are a distinct free-text path. The provider-backed stream is consent-gated, but it does not run corpus retrieval, related-source resolution or the structured `EditorialPackage` schema. Treat it as an unverified writing note, not as a cited or schema-validated story package.
 
 ## 3. Risk-and-control matrix
 
 | Risk | Existing control | Implementation location | Test evidence | Remaining limitation |
 |---|---|---|---|---|
-| Draft data sent externally without authorization | Before sending a request to the internal AI sidecar, the web proxy requires provider mode, operator opt-in, an authenticated editor/admin session and explicit per-request consent. The sidecar then requires provider mode, operator enablement, an API key, request consent and configured bearer-token authentication. | [Web package route](../src/app/api/assistant/route.ts); [web stream route](../src/app/api/assistant/stream/route.ts); [shared policy](../src/lib/ai-processing-policy.ts); [AI service gate](../services/ai/app/main.py); [workbench checkbox](../src/components/AIWorkbench.tsx) | [AI service consent tests](../services/ai/tests/test_contract.py); [role/operator/consent policy tests](../tests/unit/ai-processing-policy.test.ts) | Checkbox consent is transient request input, not a durable consent receipt. It does not record the approver, policy version, purpose, provider terms or retention decision. |
-| Cross-brand leakage in recommendations | Retrieval filters corpus candidates to the requested brand before ranking. | [Retriever](../services/ai/app/main.py); [seed corpus](../services/ai/app/corpus.json) | `test_retrieval_stays_within_publication` in [AI contract tests](../services/ai/tests/test_contract.py) | Brand filtering is tested on a small fixed corpus. It does not establish retrieval quality or prevent unsupported facts in generated prose. |
-| Model fabricates an internal source or changes its destination | Related-source proposals are accepted only when the proposed ID matches one of the retrieved candidates. The service replaces proposed title and slug with trusted corpus metadata and clamps relevance to [0, 1]. | `approved_related_sources` in [AI service](../services/ai/app/main.py) | `test_model_cannot_forge_internal_source_titles_or_slugs` in [AI contract tests](../services/ai/tests/test_contract.py) | This verifies internal IDs and metadata, not the truth of the model's explanation, factual claims, or relevance judgement. It does not verify arbitrary prose in the summary or writing-note stream. |
-| Malformed or unbounded structured output | Pydantic constrains request lengths and validates the structured package: suggestion counts, summary, tag count, SEO description, alt text, related-source shape and relevance range. The FastAPI package endpoint declares the validated response model. | `EditorialRequest`, `EditorialPackage`, `SourceAttribution`, `openai_package` and `/v1/editorial/package` in [AI service](../services/ai/app/main.py) | `test_request_validation_rejects_unknown_brand`, `test_editorial_api_rejects_oversized_payload` and package contract tests in [AI contract tests](../services/ai/tests/test_contract.py) | The Next.js proxy maps fields from a successful service response but does not independently Zod-validate that response. The unstructured stream has no equivalent package schema. |
-| AI autonomously publishes or changes a story | AI service has no publish endpoint or CMS write capability. The workbench holds results in client state; applying a suggestion is a separate user action. CMS publishing is role-gated to EDITOR/ADMIN. | [AI service](../services/ai/app/main.py); [workbench](../src/components/AIWorkbench.tsx); [role policy](../src/lib/auth.ts); [publish route](../src/app/api/cms/articles/%5Bid%5D/publish/route.ts); [article update route](../src/app/api/cms/articles/%5Bid%5D/route.ts) | `test_demo_output_requires_human_approval` in [AI contract tests](../services/ai/tests/test_contract.py); `authors can save drafts but cannot publish them` in [CMS E2E tests](../tests/e2e/publications.spec.ts) | The role boundary prevents author/AI publication, but it is not a two-person approval or an auditable AI-output sign-off. An editor/admin can publish directly; the CMS does not require a prior REVIEW state. |
-| Direct unauthenticated access to AI service | Internal bearer token is checked when configured; production refuses protected AI requests when the token is missing. Docker Compose does not publish the AI service port to the host. | `verify_service_token` in [AI service](../services/ai/app/main.py); [Compose service boundary](../docker-compose.yml); [AI service documentation](../services/ai/README.md) | `test_editorial_api_requires_internal_service_token` in [AI contract tests](../services/ai/tests/test_contract.py) | Network isolation and secret rotation still depend on deployment configuration. A bearer token is not a substitute for broader service identity, network and secret-management review. |
-| Provider/service outage or misleading fallback | Demo mode has deterministic local output. In the AI service, embedding failure falls back to keyword retrieval. With `AI_PROVIDER=openai`, the package proxy returns an error rather than silently substituting demo output. | [Web package route](../src/app/api/assistant/route.ts); `retrieve_with_embeddings` and `demo_package` in [AI service](../services/ai/app/main.py) | `test_demo_mode_never_uses_embeddings_even_when_key_exists`; deterministic checks in [evaluation harness](../services/ai/evaluate.py) | Contract tests do not evaluate external-provider availability, editorial quality, factuality, fairness or prompt-injection resistance. |
+| Draft data sent externally without authorization | Before sending a request to the internal AI sidecar, the web proxy requires provider mode, operator opt-in, an authenticated editor/admin session and explicit per-request consent. The sidecar then requires provider mode, operator enablement, an API key, request consent and configured bearer-token authentication. | Web package route (Link: ../src/app/api/assistant/route.ts); web stream route (Link: ../src/app/api/assistant/stream/route.ts); shared policy (Link: ../src/lib/ai-processing-policy.ts); AI service gate (Link: ../services/ai/app/main.py); workbench checkbox (Link: ../src/components/AIWorkbench.tsx) | AI service consent tests (Link: ../services/ai/tests/test_contract.py); role/operator/consent policy tests (Link: ../tests/unit/ai-processing-policy.test.ts) | Checkbox consent is transient request input, not a durable consent receipt. It does not record the approver, policy version, purpose, provider terms or retention decision. |
+| Cross-brand leakage in recommendations | Retrieval filters corpus candidates to the requested brand before ranking. | Retriever (Link: ../services/ai/app/main.py); seed corpus (Link: ../services/ai/app/corpus.json) | `test_retrieval_stays_within_publication` in AI contract tests (Link: ../services/ai/tests/test_contract.py) | Brand filtering is tested on a small fixed corpus. It does not establish retrieval quality or prevent unsupported facts in generated prose. |
+| Model fabricates an internal source or changes its destination | Related-source proposals are accepted only when the proposed ID matches one of the retrieved candidates. The service replaces proposed title and slug with trusted corpus metadata and clamps relevance to [0, 1]. | `approved_related_sources` in AI service (Link: ../services/ai/app/main.py) | `test_model_cannot_forge_internal_source_titles_or_slugs` in AI contract tests (Link: ../services/ai/tests/test_contract.py) | This verifies internal IDs and metadata, not the truth of the model's explanation, factual claims, or relevance judgement. It does not verify arbitrary prose in the summary or writing-note stream. |
+| Malformed or unbounded structured output | Pydantic constrains request lengths and validates the structured package: suggestion counts, summary, tag count, SEO description, alt text, related-source shape and relevance range. The FastAPI package endpoint declares the validated response model. | `EditorialRequest`, `EditorialPackage`, `SourceAttribution`, `openai_package` and `/v1/editorial/package` in AI service (Link: ../services/ai/app/main.py) | `test_request_validation_rejects_unknown_brand`, `test_editorial_api_rejects_oversized_payload` and package contract tests in AI contract tests (Link: ../services/ai/tests/test_contract.py) | The Next.js proxy maps fields from a successful service response but does not independently Zod-validate that response. The unstructured stream has no equivalent package schema. |
+| AI autonomously publishes or changes a story | AI service has no publish endpoint or CMS write capability. The workbench holds results in client state; applying a suggestion is a separate user action. CMS publishing is role-gated to EDITOR/ADMIN. | AI service (Link: ../services/ai/app/main.py); workbench (Link: ../src/components/AIWorkbench.tsx); role policy (Link: ../src/lib/auth.ts); publish route (Link: ../src/app/api/cms/articles/%5Bid%5D/publish/route.ts); article update route (Link: ../src/app/api/cms/articles/%5Bid%5D/route.ts) | `test_demo_output_requires_human_approval` in AI contract tests (Link: ../services/ai/tests/test_contract.py); `authors can save drafts but cannot publish them` in CMS E2E tests (Link: ../tests/e2e/publications.spec.ts) | The role boundary prevents author/AI publication, but it is not a two-person approval or an auditable AI-output sign-off. An editor/admin can publish directly; the CMS does not require a prior REVIEW state. |
+| Direct unauthenticated access to AI service | Internal bearer token is checked when configured; production refuses protected AI requests when the token is missing. Docker Compose does not publish the AI service port to the host. | `verify_service_token` in AI service (Link: ../services/ai/app/main.py); Compose service boundary (Link: ../docker-compose.yml); AI service documentation (Link: ../services/ai/README.md) | `test_editorial_api_requires_internal_service_token` in AI contract tests (Link: ../services/ai/tests/test_contract.py) | Network isolation and secret rotation still depend on deployment configuration. A bearer token is not a substitute for broader service identity, network and secret-management review. |
+| Provider/service outage or misleading fallback | Demo mode has deterministic local output. In the AI service, embedding failure falls back to keyword retrieval. With `AI_PROVIDER=openai`, the package proxy returns an error rather than silently substituting demo output. | Web package route (Link: ../src/app/api/assistant/route.ts); `retrieve_with_embeddings` and `demo_package` in AI service (Link: ../services/ai/app/main.py) | `test_demo_mode_never_uses_embeddings_even_when_key_exists`; deterministic checks in evaluation harness (Link: ../services/ai/evaluate.py) | Contract tests do not evaluate external-provider availability, editorial quality, factuality, fairness or prompt-injection resistance. |
 
 ## 4. External-processing consent
 
@@ -92,7 +92,7 @@ The web proxy fails closed when one of its gates is absent: operator disablement
 
 When `AI_PROVIDER=demo` (the default), the system returns deterministic local suggestions and makes no external model/embedding request; the consent checkbox does not turn demo mode into provider mode. If the OpenAI provider is configured but unavailable, the structured package path returns an error rather than silently relabelling a demo response as model output.
 
-**Privacy limitation:** the consent value is a per-request boolean, not a durable record. There is no stored consent event, named approver, timestamp, data-category inventory, retention receipt or policy-version record. The checkbox also relies on the user to confirm that the draft is cleared for external processing. This is a practical prototype gate, not a complete organizational consent-management process.
+Privacy limitation: the consent value is a per-request boolean, not a durable record. There is no stored consent event, named approver, timestamp, data-category inventory, retention receipt or policy-version record. The checkbox also relies on the user to confirm that the draft is cleared for external processing. This is a practical prototype gate, not a complete organizational consent-management process.
 
 ## 5. Source verification, schema validation and fallback
 
@@ -117,7 +117,7 @@ The streaming writing note is intentionally different: it is plain text and has 
 
 The default demo provider produces clearly labelled deterministic suggestions. When the web proxy is in demo mode and its configured sidecar is unavailable, it can return a local deterministic package. If embeddings fail inside the AI service, keyword retrieval is used instead. Provider-backed package failures do not silently fall back to demo output, preserving the distinction between model-generated and illustrative suggestions.
 
-[The deterministic evaluator](../services/ai/evaluate.py) checks five contract conditions over three fixed briefs (15 checks). Its output is a regression check, not a factuality, quality or fairness score.
+The deterministic evaluator (Link: ../services/ai/evaluate.py) checks five contract conditions over three fixed briefs (15 checks). Its output is a regression check, not a factuality, quality or fairness score.
 
 ## 6. What the human approval boundary prevents
 
@@ -125,7 +125,7 @@ The assistant service cannot call CMS save, schedule or publish operations. Its 
 
 The CMS then applies an independent role boundary: authors can create and edit their own unpublished drafts but cannot publish through either the dedicated publish endpoint or a status update; EDITOR and ADMIN roles can publish. The E2E test exercises the author-denial behavior.
 
-This prevents the model or an author session from autonomously putting an AI-assisted story into the public publication feed. It does **not** establish a formal approval record, independent second-person review, or proof that each AI suggestion was checked. There is no dedicated AI-output approval entity or audit trail. An editor/admin can publish directly without a mandatory transition through REVIEW. The UI's `requiresHumanApproval` flag and copy are workflow signals, not a cryptographic or immutable sign-off.
+This prevents the model or an author session from autonomously putting an AI-assisted story into the public publication feed. It does not establish a formal approval record, independent second-person review, or proof that each AI suggestion was checked. There is no dedicated AI-output approval entity or audit trail. An editor/admin can publish directly without a mandatory transition through REVIEW. The UI's `requiresHumanApproval` flag and copy are workflow signals, not a cryptographic or immutable sign-off.
 
 ## 7. Implemented controls versus recommendations
 
@@ -172,16 +172,16 @@ The relevant CMS permission E2E test is part of `tests/e2e/publications.spec.ts`
 
 ### Primary implementation and test references
 
-- [AI service and request/output models](../services/ai/app/main.py)
-- [Static editorial source corpus](../services/ai/app/corpus.json)
-- [AI package proxy](../src/app/api/assistant/route.ts)
-- [AI streaming proxy](../src/app/api/assistant/stream/route.ts)
-- [AI workbench and consent control](../src/components/AIWorkbench.tsx)
-- [External-processing policy](../src/lib/ai-processing-policy.ts)
-- [AI contract tests](../services/ai/tests/test_contract.py)
-- [New web-policy tests](../tests/unit/ai-processing-policy.test.ts)
-- [CMS author/publisher E2E evidence](../tests/e2e/publications.spec.ts)
-- [AI contract evaluation](../services/ai/evaluate.py)
-- [AI evaluation protocol and manual rubric](../services/ai/EVALUATION_PROTOCOL.md)
+- AI service and request/output models (Link: ../services/ai/app/main.py)
+- Static editorial source corpus (Link: ../services/ai/app/corpus.json)
+- AI package proxy (Link: ../src/app/api/assistant/route.ts)
+- AI streaming proxy (Link: ../src/app/api/assistant/stream/route.ts)
+- AI workbench and consent control (Link: ../src/components/AIWorkbench.tsx)
+- External-processing policy (Link: ../src/lib/ai-processing-policy.ts)
+- AI contract tests (Link: ../services/ai/tests/test_contract.py)
+- New web-policy tests (Link: ../tests/unit/ai-processing-policy.test.ts)
+- CMS author/publisher E2E evidence (Link: ../tests/e2e/publications.spec.ts)
+- AI contract evaluation (Link: ../services/ai/evaluate.py)
+- AI evaluation protocol and manual rubric (Link: ../services/ai/EVALUATION_PROTOCOL.md)
 
 The project is a portfolio prototype. These controls make important boundaries inspectable and testable, but they do not establish production readiness or complete AI governance.

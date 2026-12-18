@@ -1,6 +1,6 @@
 # Database migration and reconciliation guide
 
-**Current stage:** Flyway V1–V11 are implemented and covered by PostgreSQL CI clean-install and populated synthetic-fixture tests. No real deployed Prisma database has been baselined, modified, reconciled or cut over.
+Current stage: Flyway V1–V11 are implemented and covered by PostgreSQL CI clean-install and populated synthetic-fixture tests. No real deployed Prisma database has been baselined, modified, reconciled or cut over.
 
 ## Legacy schema inventory
 
@@ -70,7 +70,7 @@ The command-service PostgreSQL tests also exercise complete revision saves, publ
 
 ## Existing populated Prisma database procedure
 
-**Never run V1 DDL against a populated Prisma schema.** A Flyway baseline is migration metadata adoption, not a schema migration.
+Never run V1 DDL against a populated Prisma schema. A Flyway baseline is migration metadata adoption, not a schema migration.
 
 1. Freeze editorial mutations and scheduled publishing for the controlled maintenance window.
 2. Take a PostgreSQL backup and prove it can be restored into a separate database. Keep the restore point until acceptance.
@@ -140,10 +140,10 @@ Not yet implemented or externally verified:
 
 ## Rollback and recovery
 
-- **Before baseline:** the live Prisma schema remains unchanged; restore only if the preflight/backup operation changed data.
-- **After baseline but before V2:** preserve the baseline ledger on a real database and correct forward. Never drop the legacy tables to undo metadata adoption.
-- **After additive migrations:** use a reviewed forward repair or restore the verified pre-migration backup. No automatic down-migrations are claimed.
-- **After Java command cutover:** route back to Prisma only if every committed schema/data change remains backward-compatible and Prisma can still read/write safely. Never enable both writers during rollback.
+- Before baseline: the live Prisma schema remains unchanged; restore only if the preflight/backup operation changed data.
+- After baseline but before V2: preserve the baseline ledger on a real database and correct forward. Never drop the legacy tables to undo metadata adoption.
+- After additive migrations: use a reviewed forward repair or restore the verified pre-migration backup. No automatic down-migrations are claimed.
+- After Java command cutover: route back to Prisma only if every committed schema/data change remains backward-compatible and Prisma can still read/write safely. Never enable both writers during rollback.
 - Recovery acceptance requires a real restore, row-count/hash reconciliation, and end-to-end reader/CMS smoke tests.
 
 No production row counts, data hashes, baseline operation, restore duration or cutover outcome are claimed by this branch.

@@ -1,14 +1,14 @@
 # EDITION architecture
 
-**Architecture target:** one shared editorial platform with distinct publication identities.
-**Current release state:** Next.js/Prisma remains the active application writer and reader. The Java/Spring Boot service and Flyway V1–V11 implementation are merged into `main`: create-draft, revision-save and workflow command endpoints; public immutable published-revision readers; opt-in scheduler/outbox workers; opt-in database-session revocation; and server-only Next.js BFF clients/adapters. The command clients are not wired into the live CMS routes, the Java reader flag remains off, and Java is not deployed as the active editorial owner.
+Architecture target: one shared editorial platform with distinct publication identities.
+Current release state: Next.js/Prisma remains the active application writer and reader. The Java/Spring Boot service and Flyway V1–V11 implementation are merged into `main`: create-draft, revision-save and workflow command endpoints; public immutable published-revision readers; opt-in scheduler/outbox workers; opt-in database-session revocation; and server-only Next.js BFF clients/adapters. The command clients are not wired into the live CMS routes, the Java reader flag remains off, and Java is not deployed as the active editorial owner.
 
 ## Product boundary
 
 EDITION serves two publications from one shared platform:
 
-- **THE EDIT** (`edit`) — fashion, beauty, culture and lifestyle.
-- **FORM** (`form`) — architecture, interiors, art and design.
+- THE EDIT (`edit`) — fashion, beauty, culture and lifestyle.
+- FORM (`form`) — architecture, interiors, art and design.
 
 Publication identity is configuration/data, not a separate application. Existing reader routes, studio routes and shared components remain in the Next.js App Router.
 
@@ -73,14 +73,14 @@ The target uses a Java modular monolith, not a set of independently deployed bus
 
 ## Controlled persistence migration
 
-1. **Preserve the existing app.** The current Prisma schema and migrations remain active while Java bootstrap is read-only.
-2. **Adopt the legacy schema.** Flyway V1 creates the effective legacy Prisma schema on an empty database. A populated Prisma database must be explicitly baselined only after backup and schema preflight; V2–V11 are then applied as reviewed additive migrations.
-3. **Expand schema.** V2–V11 add organization/publication membership, explicit author assignments, immutable revisions and frozen byline snapshots, workflow/read-projection separation, optimistic concurrency, idempotency keys, timezone-aware scheduling, audit, durable job leases, transactional outbox, service-token nonces, publication cache epochs and shared PostgreSQL rate-limit buckets and optional database-backed media byte storage. Clean-install and synthetic populated-fixture paths are CI-tested; no real database has been baselined.
-4. **Complete Java parity and validate the boundary.** The core create/revision/review/publish/schedule/archive commands and immutable public reader exist and are CI-tested. Media/object lifecycle, contributor administration, taxonomy/publication settings, full CMS-route integration and real-data parity remain outstanding. Keep one active writer; compare behavior with read-only tests rather than shadow writes.
-5. **Cut over once.** Route all editorial commands and scheduled processing through Java; disable Prisma writes and Prisma migrations in the same controlled release.
-6. **Retire legacy persistence.** Remove Prisma persistence only after migration reconciliation, security, failure recovery and end-to-end parity are independently verified.
+1. Preserve the existing app. The current Prisma schema and migrations remain active while Java bootstrap is read-only.
+2. Adopt the legacy schema. Flyway V1 creates the effective legacy Prisma schema on an empty database. A populated Prisma database must be explicitly baselined only after backup and schema preflight; V2–V11 are then applied as reviewed additive migrations.
+3. Expand schema. V2–V11 add organization/publication membership, explicit author assignments, immutable revisions and frozen byline snapshots, workflow/read-projection separation, optimistic concurrency, idempotency keys, timezone-aware scheduling, audit, durable job leases, transactional outbox, service-token nonces, publication cache epochs and shared PostgreSQL rate-limit buckets and optional database-backed media byte storage. Clean-install and synthetic populated-fixture paths are CI-tested; no real database has been baselined.
+4. Complete Java parity and validate the boundary. The core create/revision/review/publish/schedule/archive commands and immutable public reader exist and are CI-tested. Media/object lifecycle, contributor administration, taxonomy/publication settings, full CMS-route integration and real-data parity remain outstanding. Keep one active writer; compare behavior with read-only tests rather than shadow writes.
+5. Cut over once. Route all editorial commands and scheduled processing through Java; disable Prisma writes and Prisma migrations in the same controlled release.
+6. Retire legacy persistence. Remove Prisma persistence only after migration reconciliation, security, failure recovery and end-to-end parity are independently verified.
 
-See [ADR 0004](./decisions/0004-java-editorial-domain-ownership.md), [ADR 0005](./decisions/0005-flyway-adoption-of-prisma-schema.md) and the [database migration guide](./DATABASE_MIGRATION.md).
+See ADR 0004 (Link: ./decisions/0004-java-editorial-domain-ownership.md), ADR 0005 (Link: ./decisions/0005-flyway-adoption-of-prisma-schema.md) and the database migration guide (Link: ./DATABASE_MIGRATION.md).
 
 ## Existing product capabilities to preserve
 
@@ -123,13 +123,13 @@ Target behavior:
 
 The V2 schema has exact current, approved, scheduled and published revision pointers; full immutable ArticleRevision rows; workflow approval provenance; optimistic aggregate versions; scheduled-job leases; append-only audit; transactional outbox and idempotency records. The Java pure workflow policy requires exact current-revision approval for publishing/scheduling and scheduler identity for a due publication. The timezone resolver rejects daylight-saving gaps and requires an explicit offset for overlaps.
 
-The Java command layer includes transactional create-draft, immutable revision-save and database-backed workflow commands for submit/review, request changes, approve/reject, publish, schedule/cancel, unpublish and archive/restore. Commands enforce publication membership/assignment, aggregate versions, idempotency, audit/outbox writes and exact-revision human approval for publication/scheduling. Opt-in PostgreSQL scheduler and outbox/cache-epoch workers are implemented and CI-tested, but default to disabled and are not deployed in the Render Free topology. Public Java reader endpoints return the exact immutable `publishedRevisionId`; the Next.js reader adapter remains disabled. Server-only BFF clients exist, but live CMS routes still use Prisma and are not wired to those clients. See [the security threat model](./SECURITY_THREAT_MODEL.md) and [operations runbook](./OPERATIONS_RUNBOOK.md).
+The Java command layer includes transactional create-draft, immutable revision-save and database-backed workflow commands for submit/review, request changes, approve/reject, publish, schedule/cancel, unpublish and archive/restore. Commands enforce publication membership/assignment, aggregate versions, idempotency, audit/outbox writes and exact-revision human approval for publication/scheduling. Opt-in PostgreSQL scheduler and outbox/cache-epoch workers are implemented and CI-tested, but default to disabled and are not deployed in the Render Free topology. Public Java reader endpoints return the exact immutable `publishedRevisionId`; the Next.js reader adapter remains disabled. Server-only BFF clients exist, but live CMS routes still use Prisma and are not wired to those clients. See the security threat model (Link: ./SECURITY_THREAT_MODEL.md) and operations runbook (Link: ./OPERATIONS_RUNBOOK.md).
 
 ## AI trust boundary
 
 The existing FastAPI service is isolated from CMS writes and has a separate bearer-token boundary. Demo responses are deterministic. External processing requires server policy, authorized role and request-level consent. Retrieval uses a small fixed corpus and validates related source IDs against candidates. Free-text streaming is not the same as the structured schema/source-validation path. Human approval remains mandatory; the AI service cannot publish.
 
-See [the AI governance case study](./AI_GOVERNANCE_CASE_STUDY.md) and [AI evaluation protocol](../services/ai/EVALUATION_PROTOCOL.md).
+See the AI governance case study (Link: ./AI_GOVERNANCE_CASE_STUDY.md) and AI evaluation protocol (Link: ../services/ai/EVALUATION_PROTOCOL.md).
 
 ## Media and content rights
 

@@ -68,7 +68,7 @@ Liveness should remain independent of PostgreSQL. Readiness should fail when a r
 
 ## PostgreSQL backup and recovery
 
-**Not yet experimentally verified for this repository.** Before using durable editorial data:
+Not yet experimentally verified for this repository. Before using durable editorial data:
 
 1. Configure automated PostgreSQL backups and point-in-time recovery according to the chosen managed service.
 2. Record retention, encryption, access policy and recovery-point objective.
@@ -82,7 +82,7 @@ Never test destructive migration or restore operations against the only copy of 
 
 ## Database migration
 
-Use [the database migration guide](./DATABASE_MIGRATION.md). Flyway is disabled by default in the Java bootstrap. The populated-database baseline path is explicit; the clean-database integration test does not prove a baseline against production data.
+Use the database migration guide (Link: ./DATABASE_MIGRATION.md). Flyway is disabled by default in the Java bootstrap. The populated-database baseline path is explicit; the clean-database integration test does not prove a baseline against production data.
 
 ## Failure response
 
