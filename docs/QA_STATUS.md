@@ -89,7 +89,7 @@ The latest main-branch workflow independently contacted the public Render URL. I
 
 This public smoke does not authenticate to Studio or exercise authenticated CMS mutations, media upload, or AI UI interactions on the live deployment. Those remain manual checks. CI does exercise seeded editor authentication, published-only GraphQL, PostgreSQL workflows and browser behavior in isolated test environments; that is not a substitute for a live authenticated session test.
 
-Follow the Render deployment runbook (Link: ./RENDER_DEPLOYMENT.md) for the one-service Free configuration. Do not add a Free Postgres database for long-term data: this deployment profile intentionally has no durable database or filesystem.
+Follow the Render deployment runbook (Link: https://github.com/sharanyasharma8/edition-editorial-platform/blob/main/docs/RENDER_DEPLOYMENT.md) for the one-service Free configuration. Do not add a Free Postgres database for long-term data: this deployment profile intentionally has no durable database or filesystem.
 
 ## Known limitations of the Render Free profile
 
