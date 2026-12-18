@@ -82,7 +82,7 @@ Never test destructive migration or restore operations against the only copy of 
 
 ## Database migration
 
-Use the database migration guide (Link: ./DATABASE_MIGRATION.md). Flyway is disabled by default in the Java bootstrap. The populated-database baseline path is explicit; the clean-database integration test does not prove a baseline against production data.
+Use the database migration guide (Link: https://github.com/sharanyasharma8/edition-editorial-platform/blob/main/docs/DATABASE_MIGRATION.md). Flyway is disabled by default in the Java bootstrap. The populated-database baseline path is explicit; the clean-database integration test does not prove a baseline against production data.
 
 ## Failure response
 
