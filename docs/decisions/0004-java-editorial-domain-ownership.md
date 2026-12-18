@@ -42,11 +42,11 @@ This decision does not authorize dual writes. There must be one active writer fo
 
 The transition is:
 
-1. **Bootstrap (current):** Prisma remains the active application writer and reader. The merged Java service contains Flyway V1–V9, create-draft/revision/workflow commands, private BFF endpoints and server-only clients, public immutable reader endpoints, opt-in PostgreSQL scheduler/outbox workers and opt-in database session revocation. The existing CMS write routes remain on Prisma; the Java reader flag remains disabled. Java is not yet the active product writer or deployed reader.
-2. **Schema adoption:** establish Flyway history without changing live records; reconcile the current schema and data.
-3. **Domain parity:** implement and test the complete Java command model, publication-scoped authorization, revision snapshots and API contracts. Use read-only comparisons against existing behavior; do not shadow-write.
-4. **Cutover:** route all CMS commands and scheduled work through Java in one controlled release. Disable the corresponding Prisma write paths and stop Prisma migration deployment in the same release.
-5. **Retirement:** remove Prisma persistence dependencies only after authorization, data, workflow, failure-recovery and end-to-end parity are independently verified.
+1. Bootstrap (current): Prisma remains the active application writer and reader. The merged Java service contains Flyway V1–V9, create-draft/revision/workflow commands, private BFF endpoints and server-only clients, public immutable reader endpoints, opt-in PostgreSQL scheduler/outbox workers and opt-in database session revocation. The existing CMS write routes remain on Prisma; the Java reader flag remains disabled. Java is not yet the active product writer or deployed reader.
+2. Schema adoption: establish Flyway history without changing live records; reconcile the current schema and data.
+3. Domain parity: implement and test the complete Java command model, publication-scoped authorization, revision snapshots and API contracts. Use read-only comparisons against existing behavior; do not shadow-write.
+4. Cutover: route all CMS commands and scheduled work through Java in one controlled release. Disable the corresponding Prisma write paths and stop Prisma migration deployment in the same release.
+5. Retirement: remove Prisma persistence dependencies only after authorization, data, workflow, failure-recovery and end-to-end parity are independently verified.
 
 No phase may route some article writes to Java and other article writes to Prisma.
 
