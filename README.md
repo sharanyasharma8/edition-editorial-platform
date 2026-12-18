@@ -2,24 +2,24 @@
 
 EDITION is a portfolio project exploring how two distinct digital publications can share one publishing platform, editorial workspace, content model, and design system.
 
-- **THE EDIT** (`/edit`) — fashion, beauty, culture, and lifestyle.
-- **FORM** (`/form`) — architecture, interiors, art, and design.
+- THE EDIT (`/edit`) — fashion, beauty, culture, and lifestyle.
+- FORM (`/form`) — architecture, interiors, art, and design.
 
 Each publication has its own identity while sharing the same Next.js application and CMS. The project combines reader-facing editorial pages with role-aware content management and an optional AI editorial assistant.
 
 ## Live demo
 
-**[Open EDITION on Render](https://edition-editorial-platform.onrender.com)** — public deployment URL supplied by the project owner.
+Open EDITION on Render (Link: Link: https://edition-editorial-platform.onrender.com) — public deployment URL supplied by the project owner.
 
 ## Project status
 
-EDITION is deployed as a **Render Free portfolio demo** at the URL above. The deployment configuration and Java/Flyway foundation are merged into `main`. The latest main-branch CI run [47863530179](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179) passed all **8/8 jobs**, including the web production build, Storybook, Docker Compose, PostgreSQL browser E2E (**9/9**), AI checks, Render Blueprint, live Render health/public-route smoke and Lighthouse. The live health response confirmed the `render-free-demo` profile and explicitly reported database, Redis and AI sidecar as skipped services. Authenticated live Studio login, CMS writes, media upload and AI UI interactions still need manual verification.
+EDITION is deployed as a Render Free portfolio demo at the URL above. The deployment configuration and Java/Flyway foundation are merged into `main`. The latest main-branch CI run 47863530179 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179) passed all 8/8 jobs, including the web production build, Storybook, Docker Compose, PostgreSQL browser E2E (9/9), AI checks, Render Blueprint, live Render health/public-route smoke and Lighthouse. The live health response confirmed the `render-free-demo` profile and explicitly reported database, Redis and AI sidecar as skipped services. Authenticated live Studio login, CMS writes, media upload and AI UI interactions still need manual verification.
 
-The default Free profile serves checked-in sample content and deterministic in-app AI responses. It does not provision a database, Redis, a separate AI service, a background worker, scheduled publishing, or persistent disk. An optional [Neon Free PostgreSQL deployment profile](./docs/RENDER_DEPLOYMENT.md#optional-neon-free-database-profile) is also provided for testing the existing Prisma-backed CMS with persisted database records; it is a separate deployment and is not the Java/Flyway cutover. Demo login is enabled only for the explicit Render Free profile through `RENDER_FREE_DEMO=true` and `ENABLE_DEMO_AUTH=true`; editor/author passwords are private Blueprint sync values. CMS edits and media uploads use ephemeral local storage and may disappear after restart or redeploy. This is a portfolio demo, not a production publication.
+The default Free profile serves checked-in sample content and deterministic in-app AI responses. It does not provision a database, Redis, a separate AI service, a background worker, scheduled publishing, or persistent disk. An optional Neon Free PostgreSQL deployment profile (Link: ./docs/RENDER_DEPLOYMENT.md#optional-neon-free-database-profile) is also provided for testing the existing Prisma-backed CMS with persisted database records; it is a separate deployment and is not the Java/Flyway cutover. Demo login is enabled only for the explicit Render Free profile through `RENDER_FREE_DEMO=true` and `ENABLE_DEMO_AUTH=true`; editor/author passwords are private Blueprint sync values. CMS edits and media uploads use ephemeral local storage and may disappear after restart or redeploy. This is a portfolio demo, not a production publication.
 
-- [Render deployment guide](./docs/RENDER_DEPLOYMENT.md)
-- [QA status and verification evidence](./docs/QA_STATUS.md)
-- [Architecture overview](./docs/ARCHITECTURE.md)
+- Render deployment guide (Link: ./docs/RENDER_DEPLOYMENT.md)
+- QA status and verification evidence (Link: ./docs/QA_STATUS.md)
+- Architecture overview (Link: ./docs/ARCHITECTURE.md)
 
 ## Features
 
@@ -97,7 +97,7 @@ The default Free profile serves checked-in sample content and deterministic in-a
 
 ### Requirements
 
-- Node.js **22.x** (the Render service is pinned to 22.23.5).
+- Node.js 22.x (the Render service is pinned to 22.23.5).
 - npm, included with Node.js.
 - Git, if cloning the repository.
 
@@ -133,7 +133,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The root route redirects to `/edit`.
+Open Link: http://localhost:3000 (Link: Link: http://localhost:3000). The root route redirects to `/edit`.
 
 ### Local demo accounts
 
@@ -160,7 +160,7 @@ Set strong, unique values for `SESSION_SECRET` and `AI_SERVICE_TOKEN`, then run:
 docker compose up --build --wait
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Stop the services with:
+Open Link: http://localhost:3000 (Link: Link: http://localhost:3000). Stop the services with:
 
 ```bash
 docker compose down
@@ -192,7 +192,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8001
 ```
 
-The health endpoint is [http://localhost:8001/v1/health](http://localhost:8001/v1/health). The service defaults to deterministic demo mode. The optional OpenAI provider requires `OPENAI_API_KEY`, `AI_EXTERNAL_PROCESSING_ENABLED=true`, and per-request editor consent before unpublished draft text is sent to an external provider.
+The health endpoint is Link: http://localhost:8001/v1/health (Link: Link: http://localhost:8001/v1/health). The service defaults to deterministic demo mode. The optional OpenAI provider requires `OPENAI_API_KEY`, `AI_EXTERNAL_PROCESSING_ENABLED=true`, and per-request editor consent before unpublished draft text is sent to an external provider.
 
 ## Deploy on Render Free
 
@@ -211,35 +211,35 @@ The repository-root [`render.yaml`](./render.yaml) is a Render Blueprint. It def
 
 To create another deployment:
 
-1. Open the [Render Dashboard](https://dashboard.render.com/).
-2. Select **New → Blueprint** and connect this GitHub repository.
+1. Open the Render Dashboard (Link: Link: https://dashboard.render.com/).
+2. Select New → Blueprint and connect this GitHub repository.
 3. Select the default `main` branch, which contains the current `render.yaml` Blueprint.
 4. Review the Blueprint. It should create exactly one Singapore-region Free web service—no database, Key Value store, worker, cron job, or persistent disk.
 5. Render generates `SESSION_SECRET`. Supply unique editor and author passwords when prompted for the private `DEMO_EDITOR_PASSWORD` and `DEMO_AUTHOR_PASSWORD` sync values. The account emails are `editor@edition.studio` and `author@edition.studio`. Keep those passwords private; they are never committed.
 6. Apply the Blueprint and follow the build/deploy logs in the Render dashboard.
-7. When the service shows **Live**, open its `onrender.com` URL and check `/api/health`. The health endpoint should return HTTP 200 and identify the `render-free-demo` profile.
+7. When the service shows Live, open its `onrender.com` URL and check `/api/health`. The health endpoint should return HTTP 200 and identify the `render-free-demo` profile.
 
 The Blueprint builds Next.js in standalone mode, copies the static and public assets into the runtime output, then starts the standalone server. Render's generated public URL is mapped to `NEXT_PUBLIC_SITE_URL`.
 
-For a detailed runbook, see [docs/RENDER_DEPLOYMENT.md](./docs/RENDER_DEPLOYMENT.md).
+For a detailed runbook, see docs/RENDER_DEPLOYMENT.md (Link: ./docs/RENDER_DEPLOYMENT.md).
 
 ### Render Free limitations
 
 Render Free is intended for hobby projects, previews, and experimentation—not production applications. This project deliberately accepts the following limitations:
 
-- Free web services spin down after **15 minutes without inbound traffic**. The next request wakes the service, typically in about a minute.
-- Render includes **750 Free instance hours per workspace per calendar month**. Other Free services in the same workspace use the same allowance.
+- Free web services spin down after 15 minutes without inbound traffic. The next request wakes the service, typically in about a minute.
+- Render includes 750 Free instance hours per workspace per calendar month. Other Free services in the same workspace use the same allowance.
 - The filesystem is ephemeral. CMS edits, article revisions and media uploads may be lost after spin-down, restart or redeploy; use sample content only and treat all writes as disposable.
 - Free Render Postgres expires after 30 days; this Blueprint does not create a database.
 - There is no persistent disk, Redis, background worker, or scheduled-publishing process in this profile. Scheduled stories will not publish automatically.
 - Render can restart Free services at any time. Do not use the demo for real customer accounts or important editorial data.
 
-See [Render's official Free instance documentation](https://render.com/docs/free) for current limits. Plan details can change.
+See Render's official Free instance documentation (Link: Link: https://render.com/docs/free) for current limits. Plan details can change.
 
 ## Java editorial migration foundation
 
 The Java 21 / Spring Boot 4.2 service and its Edition 2.0 extension are
-**merged into `main`** through PR [#5](https://github.com/sharanyasharma8/edition-editorial-platform/pull/5).
+merged into `main` through PR #5 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/pull/5).
 Flyway V1–V9 preserve legacy TEXT identifiers and add tenancy, immutable
 article revisions and byline snapshots, workflow/audit/outbox data,
 scheduled-publication jobs, one-use BFF token nonces and publication cache
@@ -260,7 +260,7 @@ The merged Java service contains:
 - Optional PostgreSQL-backed browser-session revocation and re-login
   rotation. This remains disabled by default and requires `EDITION_USE_DB=true`.
 
-**The active application has not been cut over.** THE EDIT and FORM continue
+The active application has not been cut over. THE EDIT and FORM continue
 to use the existing Next.js/GraphQL/Studio experience. The current CMS
 create/edit/publish, media, contributor and taxonomy routes remain on
 Next.js/Prisma. The Java command BFF clients exist but are not wired into
@@ -270,7 +270,7 @@ and Java is not deployed as the active writer or reader.
 
 ### Free-tier readiness extension (PR #6)
 
-This follow-up adds an optional [Neon Free PostgreSQL Blueprint](./docs/RENDER_DEPLOYMENT.md#optional-neon-free-database-profile) without changing the existing Render demo. It keeps the application on Next.js/Prisma; Java reader, writer and worker flags remain disabled.
+This follow-up adds an optional Neon Free PostgreSQL Blueprint (Link: ./docs/RENDER_DEPLOYMENT.md#optional-neon-free-database-profile) without changing the existing Render demo. It keeps the application on Next.js/Prisma; Java reader, writer and worker flags remain disabled.
 
 - PostgreSQL-backed shared rate limiting, so production login and assistant limits do not require a separate Redis instance.
 - PostgreSQL BYTEA storage for small media uploads, so the database-backed Free profile does not point media metadata at Render's ephemeral filesystem.
@@ -278,31 +278,31 @@ This follow-up adds an optional [Neon Free PostgreSQL Blueprint](./docs/RENDER_D
 - Production AI sidecar authentication defaults to fail closed, pytest no longer skips its demo-embedding guard, and external-processing consent is single-use.
 - Flyway V10/V11 add the shared rate-limit table and optional media-byte column for the future Java schema. The Neon profile itself uses the Prisma migrations, not Flyway.
 
-PR: [#6 — free-tier database and AI security readiness](https://github.com/sharanyasharma8/edition-editorial-platform/pull/6). The existing main-branch Render demo remains local-JSON/ephemeral until that separate profile is deliberately deployed.
+PR: #6 — free-tier database and AI security readiness (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/pull/6). The existing main-branch Render demo remains local-JSON/ephemeral until that separate profile is deliberately deployed.
 
 ### Verified Edition 2.0 CI
 
-[Java/PostgreSQL run 47852186761](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761)
-passed **83 tests with zero failures, zero errors and zero skips** in the
+Java/PostgreSQL run 47852186761 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761)
+passed 83 tests with zero failures, zero errors and zero skips in the
 PostgreSQL-enabled phase, including the V1–V9 clean and synthetic legacy
 migration tests, create/revision/workflow commands, scheduler/outbox workers,
 public reader queries and BFF service-token verification.
 
-[Full web run 47852186850](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850)
+Full web run 47852186850 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850)
 passed web typecheck/lint/unit/build, Storybook, Compose, AI contracts,
-Render Blueprint, PostgreSQL browser E2E (**9/9**) and Lighthouse
-(**12 samples**). The PR-only live Render smoke was skipped; the separate
-main-branch run [47823907186](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47823907186)
+Render Blueprint, PostgreSQL browser E2E (9/9) and Lighthouse
+(12 samples). The PR-only live Render smoke was skipped; the separate
+main-branch run 47823907186 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47823907186)
 verified the live health profile and both THE EDIT and FORM routes.
 
-**These results use disposable CI databases.** No real populated Prisma
+These results use disposable CI databases. No real populated Prisma
 database has been baselined or migrated, no real source/target reconciliation
 or restore rehearsal has been completed, and no Java production deployment
 or reader/writer cutover has occurred. Keep
 `EDITION_JAVA_READER_ENABLED=false` and `EDITION_WORKERS_ENABLED=false`
 until those operational gates are complete. See
-[QA status](./docs/QA_STATUS.md), [ADR 0004](./docs/decisions/0004-java-editorial-domain-ownership.md)
-and the [database migration guide](./docs/DATABASE_MIGRATION.md).
+QA status (Link: ./docs/QA_STATUS.md), ADR 0004 (Link: ./docs/decisions/0004-java-editorial-domain-ownership.md)
+and the database migration guide (Link: ./docs/DATABASE_MIGRATION.md).
 
 Run the Java module from the repository root:
 
@@ -353,7 +353,7 @@ Useful development commands:
 
 ### Latest recorded CI verification
 
-The latest main-branch run [47863530179](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179) passed **8/8 jobs** on `main`, including web quality/production build, Storybook, Docker Compose, AI contract/evaluation, Render Blueprint, live Render health/public-route smoke, PostgreSQL browser E2E (**9/9**) and Lighthouse. The separate Java/PostgreSQL acceptance run [47852186761](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761) passed **83 tests with zero failures, errors or skips** in its PostgreSQL-enabled phase. The full PR application run [47852186850](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850) also passed every applicable job. See [the QA status log](./docs/QA_STATUS.md) for exact evidence and release limitations. CI uses disposable test databases; it does not prove a real-data migration, Java production deployment or writer/reader cutover.
+The latest main-branch run 47863530179 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47863530179) passed 8/8 jobs on `main`, including web quality/production build, Storybook, Docker Compose, AI contract/evaluation, Render Blueprint, live Render health/public-route smoke, PostgreSQL browser E2E (9/9) and Lighthouse. The separate Java/PostgreSQL acceptance run 47852186761 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761) passed 83 tests with zero failures, errors or skips in its PostgreSQL-enabled phase. The full PR application run 47852186850 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186850) also passed every applicable job. See the QA status log (Link: ./docs/QA_STATUS.md) for exact evidence and release limitations. CI uses disposable test databases; it does not prove a real-data migration, Java production deployment or writer/reader cutover.
  
 ## Editorial content and data notes
 
@@ -378,13 +378,13 @@ The latest main-branch run [47863530179](https://github.com/sharanyasharma8/edit
 
 ## Documentation
 
-- [Architecture](./docs/ARCHITECTURE.md)
-- [QA status and verification evidence](./docs/QA_STATUS.md)
-- [Render Free deployment runbook](./docs/RENDER_DEPLOYMENT.md)
-- [Render Blueprint](./render.yaml)
-- [Security notes](./docs/SECURITY.md)
-- [Performance notes](./docs/PERFORMANCE.md)
-- [Content rights](./docs/CONTENT_RIGHTS.md)
-- [AI governance case study](./docs/AI_GOVERNANCE_CASE_STUDY.md)
-- [AI service documentation](./services/ai/README.md)
-- [AI evaluation protocol](./services/ai/EVALUATION_PROTOCOL.md)
+- Architecture (Link: ./docs/ARCHITECTURE.md)
+- QA status and verification evidence (Link: ./docs/QA_STATUS.md)
+- Render Free deployment runbook (Link: ./docs/RENDER_DEPLOYMENT.md)
+- Render Blueprint (Link: ./render.yaml)
+- Security notes (Link: ./docs/SECURITY.md)
+- Performance notes (Link: ./docs/PERFORMANCE.md)
+- Content rights (Link: ./docs/CONTENT_RIGHTS.md)
+- AI governance case study (Link: ./docs/AI_GOVERNANCE_CASE_STUDY.md)
+- AI service documentation (Link: ./services/ai/README.md)
+- AI evaluation protocol (Link: ./services/ai/EVALUATION_PROTOCOL.md)
