@@ -91,7 +91,7 @@ The eleven Flyway migrations are located in `src/main/resources/db/migration`:
 - V10: shared PostgreSQL rate-limit buckets, compatible with the Next.js BFF's no-Redis profile;
 - V11: nullable PostgreSQL `BYTEA` content for small media uploads in the database-backed Free profile.
 
-V1 creates the schema on an empty database. For a populated Prisma database, do not run V1 DDL. Back up, preflight and explicitly baseline Flyway at version 1, then review and apply V2–V11 with the documented maintenance procedure. See the database migration guide (Link: ../../docs/DATABASE_MIGRATION.md).
+V1 creates the schema on an empty database. For a populated Prisma database, do not run V1 DDL. Back up, preflight and explicitly baseline Flyway at version 1, then review and apply V2–V11 with the documented maintenance procedure. See the database migration guide (Link: https://github.com/sharanyasharma8/edition-editorial-platform/blob/main/docs/DATABASE_MIGRATION.md).
 
 Flyway is deliberately disabled by default (`EDITION_FLYWAY_ENABLED=false`); `baseline-on-migrate` is false and Flyway clean is disabled. The Java service must not be enabled as an editorial writer while Prisma remains active. Do not configure uncontrolled dual writes.
 
