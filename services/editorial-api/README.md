@@ -1,6 +1,6 @@
 # EDITION Editorial API
 
-**Current stage:** Spring Boot service with private create-draft, draft-revision and workflow commands, public immutable reader endpoints, opt-in scheduler/outbox workers and an opt-in PostgreSQL session-revocation path. Server-only Next.js BFF clients exist; current CMS write routes remain on Prisma and the Java reader flag remains off. Next.js/Prisma remains the only active application writer and reader in the deployed demo.
+Current stage: Spring Boot service with private create-draft, draft-revision and workflow commands, public immutable reader endpoints, opt-in scheduler/outbox workers and an opt-in PostgreSQL session-revocation path. Server-only Next.js BFF clients exist; current CMS write routes remain on Prisma and the Java reader flag remains off. Next.js/Prisma remains the only active application writer and reader in the deployed demo.
 
 ## Runtime
 
@@ -44,7 +44,7 @@ The revision-save method loads active organization/publication membership from P
 
 When the article already has a published revision, saving a draft preserves the existing reader-facing `Article.status`, content columns and `publishedRevisionId`; V5's `workflowStatus` tracks the working editorial state separately. This is a transition safeguard until Next.js public reads switch to the exact published revision.
 
-**Boundary:** all Java command endpoints are private to the signed server-side BFF. The BFF clients derive identity from `getSession()` and never accept a browser-supplied actor/role. Existing CMS write routes and editor UI do not call the Java commands yet. Session revocation is opt-in and off in the Render Free demo. Public Java reader endpoints and the Next.js adapter exist, but the reader feature flag is off; Next.js public reads remain on Prisma/local demo data. Real database adoption, production deployment, full editor parity and controlled cutover remain external release gates.
+Boundary: all Java command endpoints are private to the signed server-side BFF. The BFF clients derive identity from `getSession()` and never accept a browser-supplied actor/role. Existing CMS write routes and editor UI do not call the Java commands yet. Session revocation is opt-in and off in the Render Free demo. Public Java reader endpoints and the Next.js adapter exist, but the reader feature flag is off; Next.js public reads remain on Prisma/local demo data. Real database adoption, production deployment, full editor parity and controlled cutover remain external release gates.
 
 ## Build and tests
 
@@ -91,7 +91,7 @@ The eleven Flyway migrations are located in `src/main/resources/db/migration`:
 - V10: shared PostgreSQL rate-limit buckets, compatible with the Next.js BFF's no-Redis profile;
 - V11: nullable PostgreSQL `BYTEA` content for small media uploads in the database-backed Free profile.
 
-V1 creates the schema on an **empty** database. For a populated Prisma database, do not run V1 DDL. Back up, preflight and explicitly baseline Flyway at version 1, then review and apply V2–V11 with the documented maintenance procedure. See [the database migration guide](../../docs/DATABASE_MIGRATION.md).
+V1 creates the schema on an empty database. For a populated Prisma database, do not run V1 DDL. Back up, preflight and explicitly baseline Flyway at version 1, then review and apply V2–V11 with the documented maintenance procedure. See the database migration guide (Link: ../../docs/DATABASE_MIGRATION.md).
 
 Flyway is deliberately disabled by default (`EDITION_FLYWAY_ENABLED=false`); `baseline-on-migrate` is false and Flyway clean is disabled. The Java service must not be enabled as an editorial writer while Prisma remains active. Do not configure uncontrolled dual writes.
 
@@ -235,9 +235,9 @@ backfill and re-enabled before the migration commits.
 
 ## Final merged-main CI verification — 7 December 2026
 
-Java CI run [47852186761](https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761)
+Java CI run 47852186761 (Link: Link: https://github.com/sharanyasharma8/edition-editorial-platform/actions/runs/47852186761)
 passed the H2/unit and PostgreSQL-enabled phases. PostgreSQL reported
-**83 tests, zero failures, zero errors and zero skips**, including create-draft,
+83 tests, zero failures, zero errors and zero skips, including create-draft,
 revision-save, workflow commands, scheduler/outbox workers, public reader
 service and HTTP controller, V1–V11 clean migration and synthetic legacy upgrade,
 and service-token authentication/replay checks.

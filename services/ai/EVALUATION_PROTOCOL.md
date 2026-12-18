@@ -1,6 +1,6 @@
 # EDITION AI Editorial Assistant — evaluation protocol
 
-This protocol separates automated contract/privacy checks from editorial quality review. A passing contract evaluator does **not** establish factual correctness, fairness, or publication readiness.
+This protocol separates automated contract/privacy checks from editorial quality review. A passing contract evaluator does not establish factual correctness, fairness, or publication readiness.
 
 ## 1. Automated checks
 
